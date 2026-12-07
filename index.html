@@ -27,14 +27,14 @@
         .brand-logo { font-size: 20px; font-weight: bold; letter-spacing: 0.5px; font-style: italic; }
         .nav-icons { display: flex; gap: 15px; font-size: 20px; cursor: pointer; align-items: center; }
 
-        .hero-section { text-align: center; padding: 20px 20px 10px 20px; background: #fff; }
-        .logo-badge { width: 70px; height: 70px; background: #008055; border-radius: 50%; margin: 0 auto 10px auto; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,128,85,0.3); border: 3px solid #fff; }
-        .logo-badge svg { width: 35px; height: 35px; fill: #fff; }
+        .hero-section { text-align: center; padding: 16px 20px 8px 20px; background: #fff; }
+        .logo-badge { width: 64px; height: 64px; background: #008055; border-radius: 50%; margin: 0 auto 8px auto; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,128,85,0.3); border: 3px solid #fff; }
+        .logo-badge svg { width: 32px; height: 32px; fill: #fff; }
 
-        .hero-section h1 { font-size: 21px; color: #008055; margin-bottom: 8px; font-weight: 800; line-height: 1.3; }
-        .hero-section p { font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-bottom: 15px; }
+        .hero-section h1 { font-size: 20px; color: #008055; margin-bottom: 6px; font-weight: 800; line-height: 1.3; }
+        .hero-section p { font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px; }
 
-        .btn-add-main { background: #00a859; color: #fff; font-weight: bold; border: none; padding: 10px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-shadow: 0 4px 12px rgba(0,168,89,0.3); transition: 0.2s; margin-bottom: 15px; text-decoration: none; }
+        .btn-add-main { background: #00a859; color: #fff; font-weight: bold; border: none; padding: 10px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-shadow: 0 4px 12px rgba(0,168,89,0.3); transition: 0.2s; margin-bottom: 12px; text-decoration: none; }
         .btn-add-main:hover { background: #008f4c; }
 
         .content-body { padding: 0 16px 20px 16px; flex: 1; }
@@ -142,6 +142,20 @@
         .keyword-list li a { color: var(--primary); text-decoration: none; font-weight: 600; display: block; }
         .keyword-list li a:hover { text-decoration: underline; }
 
+        .ad-slot-box {
+            width: 100%;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 10px 0;
+        }
+        .ad-slot-box iframe {
+            border: 0;
+            display: block;
+            max-width: 100%;
+        }
+
         .footer { 
             text-align: center; 
             margin-top: 25px; 
@@ -164,20 +178,21 @@
         .btn-submit { background: #00a859; color: #fff; font-weight: bold; border: none; padding: 9px; border-radius: 6px; flex: 1; cursor: pointer; }
         .btn-close { background: #e0e0e0; color: #333; border: none; padding: 9px; border-radius: 6px; flex: 1; cursor: pointer; }
 
-        /* Legal & Privacy Policy Modal Specifics */
         .legal-body { max-height: 320px; overflow-y: auto; font-size: 12px; color: #444; line-height: 1.6; padding-right: 5px; margin-bottom: 15px; }
         .legal-body h4 { color: #008055; margin: 10px 0 4px 0; font-size: 13px; }
     </style>
 </head>
-<body><body>
+<body>
 
 <div class="wrapper">
     <div class="top-nav">
-        <!-- 3-Line Menu Icon -->
         <div class="nav-icons" onclick="openPrivacyModal()">☰</div>
         <div class="brand-logo">WGLFinder</div>
         <div class="nav-icons" onclick="openModal()">➕</div>
     </div>
+
+    <!-- Chhota Banner (320x50) Upar Taake Naye Visitor Ka Impression Count Ho -->
+    <div class="ad-slot-box" id="ad-320x50"></div>
 
     <div class="hero-section">
         <div class="logo-badge">
@@ -212,18 +227,21 @@
             <span>⚡ Verified & Live</span>
         </div>
 
-        <!-- Groups Container -->
+        <!-- Groups Sab Se Upar Saamne Dikhenge -->
         <div id="groupContainer"></div>
         
         <!-- Load More Button -->
         <button id="loadMoreBtn" class="btn-load-more" style="display:none;" onclick="loadMoreGroups()">Load More Groups 🔽</button>
 
-        <!-- Native Adsterra Banner Container -->
-        <div style="margin: 15px 0; text-align: center;">
-            <div id="container-1cffc5484292da6fe62bfbcf9d11992e"></div>
-        </div>
+        <!-- Banner 300x250 Groups Ke Baad -->
+        <div class="ad-slot-box" id="ad-300x250"></div>
 
-        <div class="extra-sections">
+        <!-- Native Banner -->
+        <div style="margin: 15px 0; text-align: center;">
+            <script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/cbbe40a4d53d90ab0bf3f554bbfc15aa"></script>
+            <div id="container-cbbe40a4d53d90ab0bf3f554bbfc15aa"></div>
+    </div>
+            <div class="extra-sections">
             <h2>🌍 All 193+ Countries WhatsApp Groups Directory</h2>
             <p>Explore official active group invite links, dating chats, English learning, and study groups for every country across the globe:</p>
             
@@ -235,7 +253,11 @@
 
             <ul id="countriesKeywordList" class="keyword-list"></ul>
         </div>
-                <div class="extra-sections">
+
+        <!-- Banner 468x60 -->
+        <div class="ad-slot-box" id="ad-468x60"></div>
+
+        <div class="extra-sections">
             <h2>Popular Group Categories in 2026</h2>
             <p>Users search for high-engagement niches across different regions daily. Find your favorite category:</p>
             
@@ -254,6 +276,9 @@
             </ul>
         </div>
 
+        <!-- Banner 728x90 -->
+        <div class="ad-slot-box" id="ad-728x90"></div>
+
         <div class="extra-sections">
             <h2>How to Join Groups Safely</h2>
             <p>Follow safety guidelines before joining any public group link to protect your personal information.</p>
@@ -270,6 +295,10 @@
                 <li>🚪 Leave immediately if group content violates platform rules.</li>
             </ul>
         </div>
+
+        <!-- Banner 160x600 aur 160x300 alag slots mein -->
+        <div class="ad-slot-box" id="ad-160x600"></div>
+        <div class="ad-slot-box" id="ad-160x300"></div>
     </div>
 
     <!-- Footer & Disclaimer -->
@@ -278,7 +307,9 @@
         <p><a href="javascript:void(0)" onclick="openPrivacyModal()">Privacy Policy & Legal Terms</a></p>
         <p>&copy; 2026 WGLFinder. All rights reserved.</p>
     </div>
-</div><!-- Modal 1: Add Group Modal -->
+</div>
+
+<!-- Modal 1: Add Group Modal -->
 <div id="addGroupModal" class="modal hidden">
     <div class="modal-content">
         <h3>🚀 Select Category & Add Group</h3>
@@ -323,9 +354,8 @@
             <button class="btn-close" onclick="closePrivacyModal()">I Understand & Close</button>
         </div>
     </div>
-</div>
-
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+            </div>
+            <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
 <script>
@@ -343,7 +373,7 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
-    const ADSTERRA_LINK = "https://auctionr.org/4/5e867859b7be6d6d85df7ed6255eafab";
+    const ADSTERRA_LINK = "https://araplhn.org/4/648192a84584de9cfe4b875bc9249811";
 
     let globalGroupsList = [
         { category: "Other", link: "https://chat.whatsapp.com/DvorrDWc5H2JBtNORZdFKz?s=cl&p=a&mlu=4&ilr=4", dp: "" },
@@ -414,7 +444,9 @@
             container.innerHTML = "<p style='text-align:center; color:#555; padding:15px;'>No listings found.</p>";
             document.getElementById('loadMoreBtn').style.display = 'none';
             return;
-        }let sliceList = filteredGroups.slice(0, visibleCount);
+        }
+
+        let sliceList = filteredGroups.slice(0, visibleCount);
 
         sliceList.forEach((g, index) => {
             let card = document.createElement('div');
@@ -432,10 +464,11 @@
                 fetchGroupDP(g.link, index);
             }
 
+            let safeUrl = encodeURIComponent(g.link);
             card.innerHTML = `
                 <div class="category-badge">${categoryTag}</div>
                 <div class="group-dp-container" id="dp-container-${index}">${dpHtml}</div>
-                <button onclick="handleJoinClick('${g.link}')" class="btn-join">Join Now</button>
+                <button onclick="handleJoinClick(decodeURIComponent('${safeUrl}'))" class="btn-join">Join Now</button>
             `;
             container.appendChild(card);
         });
@@ -505,14 +538,17 @@
         renderGroups();
     }
 
+    // Pehli click par Smart Link, doosri click par asli Group
     window.handleJoinClick = function(groupUrl) {
-        let clickState = localStorage.getItem('click_toggle_state');
-        if (!clickState || clickState === 'group') {
-            localStorage.setItem('click_toggle_state', 'ad');
-            window.open(ADSTERRA_LINK, '_blank');
+        let stateKey = "join_step_" + encodeURIComponent(groupUrl);
+        let currentStep = localStorage.getItem(stateKey);
+
+        if (!currentStep || currentStep === "1") {
+            localStorage.setItem(stateKey, "2");
+            window.open(ADSTERRA_LINK, "_blank");
         } else {
-            localStorage.setItem('click_toggle_state', 'group');
-            window.open(groupUrl, '_blank');
+            localStorage.setItem(stateKey, "1");
+            window.open(groupUrl, "_blank");
         }
     }
 
@@ -534,7 +570,9 @@
         if(!isGroup && !isChannel) {
             alert("❌ Invalid Link! Only official WhatsApp Group/Channel links are allowed.");
             return;
-        }let submitBtn = document.querySelector('.btn-submit');
+        }
+
+        let submitBtn = document.querySelector('.btn-submit');
         submitBtn.innerText = "Checking...";
 
         try {
@@ -603,18 +641,46 @@
             submitBtn.innerText = "Submit 🚀";
         }
     }
+        function mountIsolatedBanner(targetId, key, width, height) {
+        var box = document.getElementById(targetId);
+        if (!box) return;
+        var frame = document.createElement("iframe");
+        frame.width = width;
+        frame.height = height;
+        frame.style.width = width + "px";
+        frame.style.height = height + "px";
+        frame.scrolling = "no";
+        box.appendChild(frame);
+
+        var doc = frame.contentWindow.document;
+        doc.open();
+        doc.write(
+            "<!DOCTYPE html><html><body style='margin:0;padding:0;overflow:hidden;'>" +
+            "<script>atOptions={'key':'" + key + "','format':'iframe','height':" + height + ",'width':" + width + ",'params':{}};<\/script>" +
+            "<script data-cfasync='false' src='https://bauval.org/22/" + key + "'><\/script>" +
+            "</body></html>"
+        );
+        doc.close();
+    }
 
     window.onload = function() {
         generateCountriesKeywords();
         fetchLiveGroups();
+
+        mountIsolatedBanner("ad-320x50", "4e7213b74c691296d9da9493b7d96036", 320, 50);
+        mountIsolatedBanner("ad-300x250", "1435f8bcf96ae52abbc0a7cf85959d76", 300, 250);
+        mountIsolatedBanner("ad-468x60", "0e1074a9bdda33ed23ca481c91eb6067", 468, 60);
+        mountIsolatedBanner("ad-728x90", "f6da585a028956e4ce5906dc2532c093", 728, 90);
+        mountIsolatedBanner("ad-160x600", "c4f36fda0302b9cb43895a78f720ddf9", 160, 600);
+        mountIsolatedBanner("ad-160x300", "803fc8a16aa10bd9d737198ed3b10dd9", 160, 300);
     };
 </script>
 
-<!-- Adsterra Popunder Code -->
-<script data-cfasync="false" src="https://abscloud.org/1/85a508f113dc43d47db521c54989dfc0"></script>
+<!-- Social Bar -->
+<script data-cfasync="false" src="https://bauval.org/14/414df421534106478be05efbe47635bd"></script>
 
-<!-- Adsterra Native Banner Code -->
-<script async="async" data-cfasync="false" src="https://bauval.org/21/1cffc5484292da6fe62bfbcf9d11992e"></script>
+<!-- Popunder -->
+<script data-cfasync="false" src="https://abscloud.org/1/3380dd609b233e4b9d6167134c2c69bd"></script>
 
 </body>
-    </html>
+</html>
