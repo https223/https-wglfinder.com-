@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup
 # ────────────────────────────────────────────────
 
 DATA_FILE = "groups.json"
+SEED_LINKS_FILE = "seed_links.txt"
 MAX_NEW_PER_RUN = 50
 MAX_TOTAL_GROUPS = 600
 CLEAN_OLD_DEAD_LINKS = True
@@ -23,6 +24,10 @@ CLEAN_OLD_DEAD_LINKS = True
 DEFAULT_WORKER_API = "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url}"
 WA_VERIFY_API_URL = (os.environ.get("WA_VERIFY_API_URL") or DEFAULT_WORKER_API).strip()
 WA_VERIFY_API_KEY = os.environ.get("WA_VERIFY_API_KEY", "").strip()
+
+# Apify settings via GitHub Secrets / Environment Variables
+APIFY_TOKEN = os.environ.get("APIFY_TOKEN", "").strip()
+APIFY_DATASET_ID = os.environ.get("APIFY_DATASET_ID", "").strip()
 
 SEARCH_QUERIES = [
     "whatsapp group chat links",
@@ -147,12 +152,24 @@ def normalize_wa_link(raw_link):
     code = extract_invite_code(raw_link)
     return f"https://chat.whatsapp.com/{code}" if code else ""
 
-def extrair_links_whatsapp(html):
-    if not html:
+def extrair_links_whatsapp(raw_text):
+    if not raw_text:
         return []
     padrao = r"https?://chat\.whatsapp\.com/([A-Za-z0-9]{10,28})"
-    codes = re.findall(padrao, urllib.parse.unquote(html))
+    codes = re.findall(padrao, urllib.parse.unquote(str(raw_text)), flags=re.IGNORECASE)
     return list(dict.fromkeys(f"https://chat.whatsapp.com/{c}" for c in codes))
+
+def load_seed_links():
+    if not os.path.exists(SEED_LINKS_FILE):
+        return []
+    try:
+        with open(SEED_LINKS_FILE, "r", encoding="utf-8") as f:
+            links = extrair_links_whatsapp(f.read())
+        print(f"  [Seed File '{SEED_LINKS_FILE}'] -> {len(links)} links found")
+        return links
+    except Exception as e:
+        print(f"  [Seed File Error] {e}")
+        return []
 
 def load_existing_groups():
     if os.path.exists(DATA_FILE):
@@ -231,6 +248,32 @@ def check_active_via_api(invite_url, fallback_label=""):
     except Exception as e:
         print(f"API error for {clean_url}: {e}")
         return False, ""
+
+# ────────────────────────────────────────────────
+# APIFY DATASET SOURCE
+# ────────────────────────────────────────────────
+
+def scrape_apify_dataset():
+    if not APIFY_TOKEN or not APIFY_DATASET_ID:
+        print("  [Apify] APIFY_TOKEN یا APIFY_DATASET_ID سیٹ نہیں ہے، اسکیپ کر رہے ہیں۔")
+        return []
+
+    print(f"  [Apify Dataset] '{APIFY_DATASET_ID}'")
+    links = []
+    try:
+        endpoint = f"https://api.apify.com/v2/datasets/{urllib.parse.quote(APIFY_DATASET_ID)}/items"
+        params = {"token": APIFY_TOKEN, "clean": "true"}
+        resp = requests.get(endpoint, params=params, timeout=20)
+        if resp.status_code == 200:
+            links.extend(extrair_links_whatsapp(resp.text))
+        else:
+            print(f"    Apify status: {resp.status_code}")
+    except Exception as e:
+        print(f"    Apify error: {e}")
+
+    unique_links = list(dict.fromkeys(links))
+    print(f"    -> {len(unique_links)} links from Apify")
+    return unique_links
 
 # ────────────────────────────────────────────────
 # SCRAPER SOURCES
@@ -389,6 +432,16 @@ def main():
         seen_urls.add(norm_link)
 
     candidate_links = []
+
+    for raw_link in load_seed_links():
+        norm_link = normalize_wa_link(raw_link)
+        if norm_link and norm_link not in seen_urls and norm_link not in candidate_links:
+            candidate_links.append(norm_link)
+
+    for raw_link in scrape_apify_dataset():
+        norm_link = normalize_wa_link(raw_link)
+        if norm_link and norm_link not in seen_urls and norm_link not in candidate_links:
+            candidate_links.append(norm_link)
 
     for query in SITE_QUERIES:
         for fn in (scrape_gruposwhats, scrape_gruposdezap, scrape_gruposbrasil):
