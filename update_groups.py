@@ -18,25 +18,35 @@ DEFAULT_WORKER_API = "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url
 WA_VERIFY_API_URL = (os.environ.get("WA_VERIFY_API_URL") or DEFAULT_WORKER_API).strip()
 WA_VERIFY_API_KEY = os.environ.get("WA_VERIFY_API_KEY", "").strip()
 
-DIRECTORY_SITES = [
-    "https://www.shareyourgroup.com/",
-    "https://groupizo.com/",
-    "https://groupsgyani.org/",
-    "https://wath.app/"
-]
-
-WEB_AND_SOCIAL_SOURCES = [
+OPEN_SOURCES = [
+    # Facebook sources
     "https://mbasic.facebook.com/public/whatsapp-group-links",
     "https://mbasic.facebook.com/public/girls-whatsapp-group",
     "https://mbasic.facebook.com/public/dating-whatsapp-group",
     "https://mbasic.facebook.com/public/friendship-whatsapp-group",
     "https://mbasic.facebook.com/public/chat-whatsapp-group",
-    "https://www.google.com/search?q=site:blogspot.com+%22chat.whatsapp.com%22&tbs=qdr:w",
-    "https://www.google.com/search?q=site:blogspot.com+%22chat.whatsapp.com%22+%22girls%22+OR+%22dating%22&tbs=qdr:w",
-    "https://www.google.com/search?q=site:blogspot.com+%22chat.whatsapp.com%22+%22friendship%22+OR+%22chat%22&tbs=qdr:w",
-    "https://www.google.com/search?q=site:facebook.com+%22chat.whatsapp.com%22&tbs=qdr:w",
-    "https://www.google.com/search?q=%22chat.whatsapp.com%22+%22whatsapp+group+links%22&tbs=qdr:w",
-    "https://www.google.com/search?q=%22chat.whatsapp.com%22+%22girls+whatsapp+group%22+OR+%22friendship+group%22&tbs=qdr:w"
+    "https://m.facebook.com/search/posts/?q=chat.whatsapp.com",
+    "https://m.facebook.com/search/posts/?q=chat.whatsapp.com%20girls",
+    "https://m.facebook.com/search/posts/?q=chat.whatsapp.com%20friendship",
+
+    # Pinterest sources
+    "https://www.pinterest.com/search/pins/?q=chat.whatsapp.com",
+    "https://www.pinterest.com/search/pins/?q=whatsapp%20group%20link",
+    "https://www.pinterest.com/search/pins/?q=girls%20whatsapp%20group%20link",
+    "https://www.pinterest.com/search/pins/?q=friendship%20whatsapp%20group",
+    "https://www.pinterest.com/search/pins/?q=dating%20whatsapp%20group",
+
+    # GitHub, Reddit, Pastebin & Directories
+    "https://api.github.com/search/code?q=%22chat.whatsapp.com%22&per_page=30",
+    "https://www.reddit.com/search/?q=chat.whatsapp.com&sort=new",
+    "https://www.reddit.com/r/whatsapp/search/?q=chat.whatsapp.com&restrict_sr=on&sort=new",
+    "https://www.reddit.com/r/WhatsAppGroupLinks/new/",
+    "https://www.reddit.com/r/whatsappgroups/new/",
+    "https://pastebin.com/archive",
+    "https://www.shareyourgroup.com/",
+    "https://groupizo.com/",
+    "https://groupsgyani.org/",
+    "https://wath.app/"
 ]
 
 PRIORITY_CATEGORIES = {
@@ -209,6 +219,20 @@ def fetch_page_html(url):
         print(f"Error fetching {url}: {e}")
         return ""
 
+def detect_source_type(url):
+    u = (url or "").lower()
+    if "facebook.com" in u:
+        return "Facebook"
+    if "pinterest.com" in u:
+        return "Pinterest"
+    if "github.com" in u:
+        return "GitHub"
+    if "reddit.com" in u:
+        return "Reddit"
+    if "pastebin.com" in u:
+        return "Pastebin"
+    return "Web Directory"
+
 def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=True, max_subpages=6):
     found = []
     if not html:
@@ -222,7 +246,7 @@ def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=Tr
         for a_tag in soup.find_all("a", href=True):
             href = urllib.parse.urljoin(base_url, a_tag["href"].strip()) if base_url else a_tag["href"].strip()
             if href.startswith("http") and "chat.whatsapp.com" not in href:
-                if not any(skip in href.lower() for skip in ["google.com", "whatsapp.com", "youtube.com", "instagram.com", "twitter.com", "x.com", "facebook.com"]):
+                if not any(skip in href.lower() for skip in ["google.com", "whatsapp.com", "youtube.com", "instagram.com", "twitter.com", "x.com"]):
                     if href not in secondary_pages:
                         secondary_pages.append(href)
 
@@ -298,28 +322,17 @@ def main():
     priority_candidates = []
     other_candidates = []
 
-    for site_url in DIRECTORY_SITES:
-        site_url = site_url.strip()
-        if not site_url:
-            continue
-        html = fetch_page_html(site_url)
-        for link, ctx in extract_wa_links_from_html(html, base_url=site_url, source_label=f"Directory {site_url}", deep_crawl=True, max_subpages=6):
-            if has_priority_match(ctx):
-                priority_candidates.append((link, ctx, "Friendship & Chatting", "Directory Site"))
-            else:
-                other_candidates.append((link, ctx, "General & All Mix", "Directory Site"))
-
-    for src_url in WEB_AND_SOCIAL_SOURCES:
+    for src_url in OPEN_SOURCES:
         src_url = src_url.strip()
         if not src_url:
             continue
+        src_type = detect_source_type(src_url)
         html = fetch_page_html(src_url)
-        src_tag = "Facebook / Blogspot / Web"
-        for link, ctx in extract_wa_links_from_html(html, base_url=src_url, source_label=f"WebSrc {src_url}", deep_crawl=True, max_subpages=4):
+        for link, ctx in extract_wa_links_from_html(html, base_url=src_url, source_label=f"{src_type} {src_url}", deep_crawl=True, max_subpages=6):
             if has_priority_match(ctx):
-                priority_candidates.append((link, ctx, "Friendship & Chatting", src_tag))
+                priority_candidates.append((link, ctx, "Friendship & Chatting", src_type))
             else:
-                other_candidates.append((link, ctx, "General & All Mix", src_tag))
+                other_candidates.append((link, ctx, "General & All Mix", src_type))
 
     print(f"Candidates -> priority: {len(priority_candidates)}, other: {len(other_candidates)}")
 
