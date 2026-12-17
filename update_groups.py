@@ -8,49 +8,22 @@ from datetime import datetime
 from bs4 import BeautifulSoup
 
 DATA_FILE = "groups.json"
-MAX_NEW_PER_RUN = 40
-TARGET_PRIORITY_NEW_MAX = 25
+MAX_NEW_PER_RUN = 50
 MAX_TOTAL_GROUPS = 600
 CLEAN_OLD_DEAD_LINKS = True
-STRICT_PRIORITY_FIRST = False
 
 DEFAULT_WORKER_API = "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url}"
 WA_VERIFY_API_URL = (os.environ.get("WA_VERIFY_API_URL") or DEFAULT_WORKER_API).strip()
 WA_VERIFY_API_KEY = os.environ.get("WA_VERIFY_API_KEY", "").strip()
 
-SEARCH_QUERIES = [
-    '"chat.whatsapp.com" whatsapp group',
-    '"chat.whatsapp.com" girls dating',
-    '"chat.whatsapp.com" friendship chat',
-    '"chat.whatsapp.com" adult 18+',
-    '"chat.whatsapp.com" earning crypto jobs',
-    '"chat.whatsapp.com" gaming pubg free fire',
-    'site:chat.whatsapp.com',
-    'site:facebook.com "chat.whatsapp.com"',
-    'site:pinterest.com "chat.whatsapp.com"',
-    'site:blogspot.com "chat.whatsapp.com"'
-]
-
-DIRECT_PAGES = [
-    "https://api.github.com/search/code?q=%22chat.whatsapp.com%22&per_page=30",
+# بغیر کسی کی ورڈ کے جن صفحات سے لنکس اٹھانے ہیں
+SOURCE_URLS = [
+    "https://html.duckduckgo.com/html/?q=chat.whatsapp.com",
+    "https://api.github.com/search/code?q=chat.whatsapp.com&per_page=30",
     "https://www.shareyourgroup.com/",
     "https://groupizo.com/",
     "https://groupsgyani.org/",
     "https://wath.app/"
-]
-
-PRIORITY_CATEGORIES = {
-    "Girls & Dating Chat",
-    "Friendship & Chatting",
-    "Adult & 18+"
-}
-
-PRIORITY_TERMS = [
-    "girl", "girls", "dating", "date", "chat", "chatting",
-    "friendship", "friends", "friend", "dosti", "yaar",
-    "adult", "18+", "nsfw", "hot", "sexy", "mature", "bold",
-    "single", "crush", "romance", "romantic", "flirt", "couple",
-    "mingle", "ladies", "women", "hangout", "social"
 ]
 
 CATEGORIES = {
@@ -67,36 +40,36 @@ CATEGORIES = {
         "keywords": ["adult", "18+", "nsfw", "hot", "sexy", "mature", "bold", "desire"]
     },
     "Gaming": {
-        "priority": 55,
+        "priority": 65,
         "keywords": ["game", "gaming", "pubg", "free fire", "ff", "bgmi", "cod", "ludo", "minecraft", "esports", "player"]
     },
     "Online Earning": {
-        "priority": 55,
+        "priority": 65,
         "keywords": ["earn", "earning", "crypto", "binance", "usdt", "trading", "forex", "money", "airdrop", "invest", "income"]
     },
     "Jobs & Career": {
-        "priority": 50,
+        "priority": 60,
         "keywords": ["job", "jobs", "hiring", "vacancy", "career", "work", "freelance", "rozgar", "interview", "remote"]
     },
     "Education & Study": {
-        "priority": 45,
+        "priority": 55,
         "keywords": ["study", "education", "exam", "notes", "pdf", "student", "university", "college", "school", "course", "test"]
     },
     "Tech & AI": {
-        "priority": 45,
+        "priority": 55,
         "keywords": ["tech", "ai", "coding", "python", "html", "programming", "software", "android", "apk", "app", "web", "seo"]
     },
     "Entertainment & Shayari": {
-        "priority": 60,
+        "priority": 65,
         "keywords": ["status", "shayari", "poetry", "funny", "memes", "movie", "movies", "music", "song", "video", "reels", "drama"]
     },
     "Business & Shopping": {
-        "priority": 50,
+        "priority": 60,
         "keywords": ["shop", "shopping", "wholesale", "sale", "deal", "offer", "business", "store", "reseller", "market", "buy"]
     },
     "General & All Mix": {
-        "priority": 65,
-        "keywords": ["mix", "all", "join", "welcome", "public", "world", "pakistan", "india", "daily", "updates"]
+        "priority": 50,
+        "keywords": []
     }
 }
 
@@ -109,6 +82,21 @@ def clean_group_name(raw_name, fallback=""):
     cleaned = html_lib.unescape(str(raw_name or "")).strip()
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned if cleaned else fallback
+
+def detect_category_from_name(group_name):
+    name_text = (group_name or "").lower()
+    if any(w in name_text for w in ["girl", "dating", "date", "single", "crush", "romance", "flirt", "ladies", "women"]):
+        return "Girls & Dating Chat"
+    if any(w in name_text for w in ["adult", "18+", "nsfw", "hot", "sexy", "mature", "bold"]):
+        return "Adult & 18+"
+    if any(w in name_text for w in ["friendship", "friends", "friend", "chat", "chatting", "dosti", "yaar", "hangout", "social", "mingle"]):
+        return "Friendship & Chatting"
+    for cat_name, cat_data in CATEGORIES.items():
+        if cat_name in {"Girls & Dating Chat", "Friendship & Chatting", "Adult & 18+", "General & All Mix"}:
+            continue
+        if any(kw in name_text for kw in cat_data["keywords"]):
+            return cat_name
+    return "General & All Mix"
 
 def load_existing_groups():
     if os.path.exists(DATA_FILE):
@@ -188,25 +176,6 @@ def check_active_via_api(invite_url, fallback_label=""):
         print(f"API error for {clean_url}: {e}")
         return False, ""
 
-def has_priority_match(full_text):
-    text = (full_text or "").lower()
-    return any(term in text for term in PRIORITY_TERMS)
-
-def detect_category(full_text, fallback_category):
-    text = (full_text or "").lower()
-    if any(w in text for w in ["girl", "dating", "date ", "single", "crush", "romance", "flirt", "ladies", "women"]):
-        return "Girls & Dating Chat"
-    if any(w in text for w in ["adult", "18+", "nsfw", "hot", "sexy", "mature", "bold"]):
-        return "Adult & 18+"
-    if any(w in text for w in ["friendship", "friends", "friend", "chat", "chatting", "dosti", "yaar", "hangout", "social", "mingle"]):
-        return "Friendship & Chatting"
-    for cat_name, cat_data in CATEGORIES.items():
-        if cat_name in PRIORITY_CATEGORIES:
-            continue
-        if any(kw in text for kw in cat_data["keywords"]):
-            return cat_name
-    return fallback_category
-
 def fetch_page_html(url):
     try:
         req = urllib.request.Request(url, headers=HEADERS)
@@ -225,67 +194,48 @@ def unwrap_ddg_url(href):
             return urllib.parse.unquote(m.group(1))
     return href
 
-def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=True, max_subpages=6):
+def extract_all_wa_links(html, base_url="", source_label="", max_subpages=6):
     found = []
     if not html:
         return found
+
     decoded_html = urllib.parse.unquote(html)
     soup = BeautifulSoup(decoded_html, "html.parser")
-    page_text = soup.get_text(" ", strip=True)
     secondary_pages = []
 
-    if deep_crawl:
-        for a_tag in soup.find_all("a", href=True):
-            raw_href = unwrap_ddg_url(a_tag["href"].strip())
-            href = urllib.parse.urljoin(base_url, raw_href) if base_url else raw_href
-            if href.startswith("http") and "chat.whatsapp.com" not in href:
-                if not any(skip in href.lower() for skip in ["duckduckgo.com", "google.com", "whatsapp.com", "youtube.com", "instagram.com", "twitter.com", "x.com"]):
-                    if href not in secondary_pages:
-                        secondary_pages.append(href)
+    for a_tag in soup.find_all("a", href=True):
+        raw_href = unwrap_ddg_url(a_tag["href"].strip())
+        href = urllib.parse.urljoin(base_url, raw_href) if base_url else raw_href
+        if href.startswith("http") and "chat.whatsapp.com" not in href:
+            if not any(skip in href.lower() for skip in ["duckduckgo.com", "google.com", "whatsapp.com", "youtube.com", "instagram.com", "twitter.com", "x.com"]):
+                if href not in secondary_pages:
+                    secondary_pages.append(href)
 
-    def scan_text_block(block_html, label):
+    def scan_links(block_html):
         for match in re.finditer(r"https://chat\.whatsapp\.com/[A-Za-z0-9]{20,24}", block_html):
             link = match.group(0)
-            start = max(0, match.start() - 250)
-            end = min(len(block_html), match.end() + 250)
-            snippet = BeautifulSoup(block_html[start:end], "html.parser").get_text(" ", strip=True)
-            found.append((link, f"{label} {snippet} {page_text[:400]}"))
+            if link not in found:
+                found.append(link)
 
-    scan_text_block(decoded_html, source_label)
+    scan_links(decoded_html)
     for sub_url in secondary_pages[:max_subpages]:
         sub_html = fetch_page_html(sub_url)
         if sub_html:
-            scan_text_block(urllib.parse.unquote(sub_html), f"{source_label} {sub_url}")
+            scan_links(urllib.parse.unquote(sub_html))
+
     print(f"Extracted {len(found)} WA links from {source_label}")
     return found
 
-def compute_top_score(item):
-    blob = " ".join([
-        item.get("name", ""),
-        item.get("description", ""),
-        item.get("context_text", ""),
-        item.get("category", ""),
-        item.get("source_type", "")
-    ]).lower()
-    cat = item.get("category", "")
-    score = 0
-    if cat == "Girls & Dating Chat":
-        score += 900
-    elif cat == "Friendship & Chatting":
-        score += 850
-    elif cat == "Adult & 18+":
-        score += 800
-    for term in PRIORITY_TERMS:
-        if term in blob:
-            score += 40
-    score += CATEGORIES.get(cat, {}).get("priority", 20)
-    return score
+def compute_score(item):
+    cat = item.get("category", "General & All Mix")
+    return CATEGORIES.get(cat, {}).get("priority", 50)
 
-def sort_groups_top_priority(groups):
-    def rank_key(item):
-        is_prio = 1 if (item.get("category") in PRIORITY_CATEGORIES or item.get("top_featured") or has_priority_match(f"{item.get('name','')} {item.get('description','')} {item.get('context_text','')}")) else 0
-        return (is_prio, item.get("top_score", 0), item.get("added_at", ""))
-    return sorted(groups, key=rank_key, reverse=True)
+def sort_groups(groups):
+    return sorted(
+        groups,
+        key=lambda g: (compute_score(g), g.get("added_at", "")),
+        reverse=True
+    )
 
 def main():
     existing = load_existing_groups()
@@ -303,107 +253,62 @@ def main():
             if not is_live:
                 print(f"[REMOVED VIA API] {link}")
                 continue
-            if api_name:
-                old_item["name"] = api_name
+            final_name = clean_group_name(api_name, old_item.get("name", ""))
+            old_item["name"] = final_name
+            old_item["category"] = detect_category_from_name(final_name)
             old_item["status"] = "active"
             old_item["verified"] = True
             old_item["last_checked"] = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
         else:
-            old_item["name"] = clean_group_name(old_item.get("name", ""), old_item.get("name", ""))
-        old_item["top_score"] = compute_top_score(old_item)
+            final_name = clean_group_name(old_item.get("name", ""), old_item.get("name", ""))
+            old_item["name"] = final_name
+            old_item["category"] = detect_category_from_name(final_name)
+
         active_existing.append(old_item)
         seen_urls.add(link)
 
-    priority_candidates = []
-    other_candidates = []
-
-    for q in SEARCH_QUERIES:
-        ddg_url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(q)}"
-        html = fetch_page_html(ddg_url)
-        for link, ctx in extract_wa_links_from_html(html, base_url=ddg_url, source_label=f"Search {q}", deep_crawl=True, max_subpages=6):
-            if has_priority_match(ctx):
-                priority_candidates.append((link, ctx, "Friendship & Chatting", "Web Search"))
-            else:
-                other_candidates.append((link, ctx, "General & All Mix", "Web Search"))
-
-    for src_url in DIRECT_PAGES:
+    candidate_links = []
+    for src_url in SOURCE_URLS:
         src_url = src_url.strip()
         if not src_url:
             continue
         html = fetch_page_html(src_url)
-        for link, ctx in extract_wa_links_from_html(html, base_url=src_url, source_label=f"Page {src_url}", deep_crawl=True, max_subpages=6):
-            if has_priority_match(ctx):
-                priority_candidates.append((link, ctx, "Friendship & Chatting", "Web Page"))
-            else:
-                other_candidates.append((link, ctx, "General & All Mix", "Web Page"))
+        for link in extract_all_wa_links(html, base_url=src_url, source_label=src_url, max_subpages=6):
+            if link not in seen_urls and link not in candidate_links:
+                candidate_links.append(link)
 
-    print(f"Candidates -> priority: {len(priority_candidates)}, other: {len(other_candidates)}")
+    print(f"Total new candidate links found: {len(candidate_links)}")
 
-    new_priority_groups = []
-    new_other_groups = []
-
-    for link, context_text, default_cat, src_type in priority_candidates:
-        if len(new_priority_groups) >= TARGET_PRIORITY_NEW_MAX:
+    new_groups = []
+    for link in candidate_links:
+        if len(new_groups) >= MAX_NEW_PER_RUN:
             break
         if link in seen_urls:
             continue
-        is_live, api_name = check_active_via_api(link, default_cat)
-        if not is_live:
-            continue
-        full_blob = f"{api_name} {context_text}"
-        final_category = detect_category(full_blob, default_cat)
-        is_prio = (final_category in PRIORITY_CATEGORIES) or has_priority_match(full_blob)
-        item = {
-            "name": api_name,
-            "description": "",
-            "context_text": context_text[:300],
-            "link": link,
-            "status": "active",
-            "verified": True,
-            "source_type": src_type,
-            "category": final_category if is_prio else default_cat,
-            "top_featured": True,
-            "added_at": datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
-            "last_checked": datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
-        }
-        item["top_score"] = compute_top_score(item)
-        if is_prio:
-            new_priority_groups.append(item)
-            seen_urls.add(link)
-            print(f"[API LIVE PRIO | {src_type} | {item['category']}] {link}")
-        elif not STRICT_PRIORITY_FIRST:
-            new_other_groups.append(item)
-            seen_urls.add(link)
 
-    for link, context_text, default_cat, src_type in other_candidates:
-        if len(new_priority_groups) + len(new_other_groups) >= MAX_NEW_PER_RUN:
-            break
-        if link in seen_urls:
-            continue
-        is_live, api_name = check_active_via_api(link, default_cat)
+        is_live, api_name = check_active_via_api(link, "")
         if not is_live:
             continue
-        full_blob = f"{api_name} {context_text}"
-        final_category = detect_category(full_blob, default_cat)
+
+        final_name = clean_group_name(api_name, f"Group {extract_invite_code(link)[:8]}")
+        final_category = detect_category_from_name(final_name)
+
         item = {
-            "name": api_name,
+            "name": final_name,
             "description": "",
-            "context_text": context_text[:300],
             "link": link,
             "status": "active",
             "verified": True,
-            "source_type": src_type,
+            "source_type": "Auto Fetch",
             "category": final_category,
-            "top_featured": final_category in PRIORITY_CATEGORIES,
             "added_at": datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
             "last_checked": datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
         }
-        item["top_score"] = compute_top_score(item)
-        new_other_groups.append(item)
+        new_groups.append(item)
         seen_urls.add(link)
-        print(f"[API LIVE OTHER | {src_type} | {item['category']}] {link}")
+        print(f"[SAVED | {final_category}] {final_name} -> {link}")
 
-    combined = sort_groups_top_priority(active_existing + new_priority_groups + new_other_groups)
+    combined = sort_groups(active_existing + new_groups)
     save_groups(combined)
     print(f"Total saved groups: {len(combined[:MAX_TOTAL_GROUPS])}")
 
