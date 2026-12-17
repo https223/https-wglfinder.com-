@@ -7,22 +7,36 @@ from datetime import datetime
 from bs4 import BeautifulSoup
 
 DATA_FILE = "groups.json"
-MAX_NEW_PER_RUN = 35
-TARGET_PRIORITY_NEW_MIN = 18
-TARGET_PRIORITY_NEW_MAX = 22
+MAX_NEW_PER_RUN = 40
+TARGET_PRIORITY_NEW_MIN = 20
+TARGET_PRIORITY_NEW_MAX = 25
 MAX_TOTAL_GROUPS = 600
 CLEAN_OLD_DEAD_LINKS = True
-STRICT_PRIORITY_FIRST = True
+STRICT_PRIORITY_FIRST = False
 
 DEFAULT_WORKER_API = "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url}"
 WA_VERIFY_API_URL = (os.environ.get("WA_VERIFY_API_URL") or DEFAULT_WORKER_API).strip()
 WA_VERIFY_API_KEY = os.environ.get("WA_VERIFY_API_KEY", "").strip()
 
-CUSTOM_SITES = [
+DIRECTORY_SITES = [
     "https://www.shareyourgroup.com/",
     "https://groupizo.com/",
     "https://groupsgyani.org/",
     "https://wath.app/"
+]
+
+WEB_AND_SOCIAL_SOURCES = [
+    "https://mbasic.facebook.com/public/whatsapp-group-links",
+    "https://mbasic.facebook.com/public/girls-whatsapp-group",
+    "https://mbasic.facebook.com/public/dating-whatsapp-group",
+    "https://mbasic.facebook.com/public/friendship-whatsapp-group",
+    "https://mbasic.facebook.com/public/chat-whatsapp-group",
+    "https://www.google.com/search?q=site:blogspot.com+%22chat.whatsapp.com%22&tbs=qdr:w",
+    "https://www.google.com/search?q=site:blogspot.com+%22chat.whatsapp.com%22+%22girls%22+OR+%22dating%22&tbs=qdr:w",
+    "https://www.google.com/search?q=site:blogspot.com+%22chat.whatsapp.com%22+%22friendship%22+OR+%22chat%22&tbs=qdr:w",
+    "https://www.google.com/search?q=site:facebook.com+%22chat.whatsapp.com%22&tbs=qdr:w",
+    "https://www.google.com/search?q=%22chat.whatsapp.com%22+%22whatsapp+group+links%22&tbs=qdr:w",
+    "https://www.google.com/search?q=%22chat.whatsapp.com%22+%22girls+whatsapp+group%22+OR+%22friendship+group%22&tbs=qdr:w"
 ]
 
 PRIORITY_CATEGORIES = {
@@ -161,7 +175,8 @@ def check_active_via_api(invite_url, fallback_label=""):
                 api_name = str(payload.get("name") or payload.get("group_name") or fallback_label or f"Group {code[:8]}").strip()
                 return True, api_name
             return False, ""
-    except Exception:
+    except Exception as e:
+        print(f"API error for {clean_url}: {e}")
         return False, ""
 
 def has_priority_match(full_text):
@@ -187,12 +202,14 @@ def fetch_page_html(url):
     try:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=12) as response:
-            return response.read().decode("utf-8", errors="ignore")
+            html = response.read().decode("utf-8", errors="ignore")
+            print(f"Fetched {url} -> {len(html)} chars")
+            return html
     except Exception as e:
         print(f"Error fetching {url}: {e}")
         return ""
 
-def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=True, max_subpages=8):
+def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=True, max_subpages=6):
     found = []
     if not html:
         return found
@@ -222,6 +239,7 @@ def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=Tr
         sub_html = fetch_page_html(sub_url)
         if sub_html:
             scan_text_block(urllib.parse.unquote(sub_html), f"{source_label} {sub_url}")
+    print(f"Extracted {len(found)} WA links from {source_label}")
     return found
 
 def compute_top_score(item):
@@ -280,16 +298,30 @@ def main():
     priority_candidates = []
     other_candidates = []
 
-    for custom_url in CUSTOM_SITES:
-        custom_url = custom_url.strip()
-        if not custom_url:
+    for site_url in DIRECTORY_SITES:
+        site_url = site_url.strip()
+        if not site_url:
             continue
-        html = fetch_page_html(custom_url)
-        for link, ctx in extract_wa_links_from_html(html, base_url=custom_url, source_label=f"CustomSite {custom_url}", deep_crawl=True, max_subpages=8):
+        html = fetch_page_html(site_url)
+        for link, ctx in extract_wa_links_from_html(html, base_url=site_url, source_label=f"Directory {site_url}", deep_crawl=True, max_subpages=6):
             if has_priority_match(ctx):
-                priority_candidates.append((link, ctx, "Friendship & Chatting", "Custom Site"))
+                priority_candidates.append((link, ctx, "Friendship & Chatting", "Directory Site"))
             else:
-                other_candidates.append((link, ctx, "General & All Mix", "Custom Site"))
+                other_candidates.append((link, ctx, "General & All Mix", "Directory Site"))
+
+    for src_url in WEB_AND_SOCIAL_SOURCES:
+        src_url = src_url.strip()
+        if not src_url:
+            continue
+        html = fetch_page_html(src_url)
+        src_tag = "Facebook / Blogspot / Web"
+        for link, ctx in extract_wa_links_from_html(html, base_url=src_url, source_label=f"WebSrc {src_url}", deep_crawl=True, max_subpages=4):
+            if has_priority_match(ctx):
+                priority_candidates.append((link, ctx, "Friendship & Chatting", src_tag))
+            else:
+                other_candidates.append((link, ctx, "General & All Mix", src_tag))
+
+    print(f"Candidates -> priority: {len(priority_candidates)}, other: {len(other_candidates)}")
 
     new_priority_groups = []
     new_other_groups = []
