@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>پرسنل گروپس ایڈمن پینل</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Noto Nastaliq Urdu", sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 16px; }
+    .wrap { max-width: 940px; margin: 0 auto; }
+    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; background: #1e293b; padding: 14px; border-radius: 10px; border: 1px solid #334155; }
+    h1 { font-size: 18px; color: #4ade80; }
+    h2 { font-size: 15px; color: #38bdf8; margin-bottom: 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    input, select, button { padding: 9px 12px; border-radius: 8px; border: 1px solid #334155; font-size: 13px; }
+    input, select { background: #0f172a; color: #f8fafc; flex: 1; min-width: 170px; }
+    button { cursor: pointer; font-weight: 600; background: #22c55e; color: #052e16; border: none; }
+    button:hover { opacity: 0.92; }
+    .btn-sec { background: #334155; color: #f8fafc; }
+    .btn-del { background: #ef4444; color: #ffffff; padding: 7px 12px; font-size: 12px; }
+    .stats { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+    .list { display: grid; gap: 10px; }
+    .item { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .meta { max-width: 680px; }
+    .gname { font-size: 15px; font-weight: 700; color: #ffffff; margin-bottom: 4px; word-break: break-word; }
+    .gcat { display: inline-block; font-size: 11px; background: #0f172a; color: #38bdf8; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .glink { font-size: 12px; color: #94a3b8; word-break: break-all; direction: ltr; text-align: left; }
+    .empty { text-align: center; padding: 28px; background: #1e293b; border-radius: 10px; color: #94a3b8; }
+    .box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 12px; color: #cbd5e1; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin-top: 8px; }
+    .msg { font-size: 12px; color: #4ade80; margin-top: 6px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>پرسنل گروپس ایڈمن پینل</h1>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-sec" onclick="loadFromJson()">groups.json دوبارہ لوڈ کریں</button>
+        <button onclick="downloadUpdatedJson()">اپ ڈیٹ شدہ groups.json ڈاؤن لوڈ کریں</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>نیا گروپ شامل کریں</h2>
+      <form id="addGroupForm" onsubmit="addGroup(event)">
+        <div class="grid">
+          <input id="newGroupName" placeholder="گروپ کا نام (مثلاً Girls Chat)" required />
+          <input id="newGroupLink" placeholder="https://chat.whatsapp.com/..." required style="direction:ltr; text-align:left;" />
+          <select id="newGroupCat">
+            <option value="Girls & Dating Chat">Girls & Dating Chat</option>
+            <option value="Friendship & Chatting">Friendship & Chatting</option>
+            <option value="Adult & 18+">Adult & 18+</option>
+            <option value="Gaming">Gaming</option>
+            <option value="Online Earning">Online Earning</option>
+            <option value="Jobs & Career">Jobs & Career</option>
+            <option value="Education & Study">Education & Study</option>
+            <option value="Tech & AI">Tech & AI</option>
+            <option value="Entertainment & Shayari">Entertainment & Shayari</option>
+            <option value="Business & Shopping">Business & Shopping</option>
+            <option value="General & All Mix">General & All Mix</option>
+          </select>
+          <button type="submit">گروپ شامل کریں</button>
+        </div>
+      </form>
+      <div id="addMsg" class="msg"></div>
+    </div>
+
+    <div class="box">
+      <strong>براہِ راست GitHub میں سیو کرنے کی سہولت (اختیاری):</strong>
+      <div class="grid">
+        <input id="ghOwner" placeholder="GitHub یوزرنیم / اونر" />
+        <input id="ghRepo" placeholder="ریپوزٹری کا نام" />
+        <input id="ghBranch" placeholder="برانچ (ڈیفالٹ: main)" value="main" />
+        <input id="ghToken" type="password" placeholder="GitHub ٹوکن (Contents Read/Write)" />
+        <button onclick="saveToGitHub()">GitHub میں سیو کریں</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <input id="searchBox" placeholder="نام، کیٹیگری یا لنک سے تلاش کریں..." oninput="renderList()" />
+      <select id="catFilter" onchange="renderList()">
+        <option value="ALL">تمام کیٹیگریز</option>
+      </select>
+    </div>
+
+    <div id="statsBar" class="stats">کل گروپس: 0</div>
+    <div id="groupsList" class="list"><div class="empty">گروپس لوڈ ہو رہے ہیں...</div></div>
+  </div>
+
+  <script>
+    let groupsData = [];
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function refreshCategories() {
+      const sel = document.getElementById("catFilter");
+      const current = sel.value;
+      const cats = Array.from(new Set(groupsData.map(g => g.category).filter(Boolean))).sort();
+      sel.innerHTML = '<option value="ALL">تمام کیٹیگریز</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      if (cats.includes(current)) sel.value = current;
+    }
+
+    async function loadFromJson() {
+      try {
+        const res = await fetch("groups.json?v=" + Date.now(), { cache: "no-store" });
+        const data = await res.json();
+        groupsData = Array.isArray(data) ? data : [];
+        refreshCategories();
+        renderList();
+      } catch (e) {
+        document.getElementById("groupsList").innerHTML = '<div class="empty">groups.json لوڈ نہیں ہو سکی</div>';
+      }
+    }
+
+    function addGroup(event) {
+      event.preventDefault();
+      const nameInput = document.getElementById("newGroupName");
+      const linkInput = document.getElementById("newGroupLink");
+      const catInput = document.getElementById("newGroupCat");
+      const msgEl = document.getElementById("addMsg");
+
+      const name = nameInput.value.trim();
+      const link = linkInput.value.trim();
+      const category = catInput.value;
+
+      if (!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{20,24}$/.test(link)) {
+        msgEl.style.color = "#f87171";
+        msgEl.textContent = "براہِ کرم درست WhatsApp گروپ لنک درج کریں (https://chat.whatsapp.com/...)۔";
+        return;
+      }
+
+      if (groupsData.some(g => (g.link || "").trim() === link)) {
+        msgEl.style.color = "#f87171";
+        msgEl.textContent = "یہ گروپ لنک پہلے سے لسٹ میں موجود ہے۔";
+        return;
+      }
+
+      const newItem = {
+        name: name || category,
+        description: "",
+        context_text: "",
+        link: link,
+        status: "active",
+        verified: true,
+        source_type: "Admin Panel",
+        category: category,
+        top_featured: ["Girls & Dating Chat", "Friendship & Chatting", "Adult & 18+"].includes(category),
+        added_at: new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC",
+        last_checked: new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC"
+      };
+
+      groupsData.unshift(newItem);
+      refreshCategories();
+      renderList();
+
+      nameInput.value = "";
+      linkInput.value = "";
+      msgEl.style.color = "#4ade80";
+      msgEl.textContent = "نیا گروپ لسٹ میں شامل کر دیا گیا ہے۔ محفوظ کرنے کے لیے JSON ڈاؤن لوڈ یا GitHub پر سیو کریں۔";
+    }
+
+    function deleteGroup(index) {
+      if (!confirm("کیا آپ واقعی یہ گروپ ڈیلیٹ کرنا چاہتے ہیں؟")) return;
+      groupsData.splice(index, 1);
+      refreshCategories();
+      renderList();
+    }
+
+    function downloadUpdatedJson() {
+      const blob = new Blob([JSON.stringify(groupsData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "groups.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function saveToGitHub() {
+      const owner = document.getElementById("ghOwner").value.trim();
+      const repo = document.getElementById("ghRepo").value.trim();
+      const branch = (document.getElementById("ghBranch").value.trim() || "main");
+      const token = document.getElementById("ghToken").value.trim();
+      if (!owner || !repo || !token) {
+        alert("براہِ کرم اونر، ریپوزٹری اور ٹوکن درج کریں (یا ڈاؤن لوڈ کا بٹن استعمال کریں)۔");
+        return;
+      }
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/groups.json`;
+      try {
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+        });
+        const getJson = await getRes.json();
+        const sha = getJson.sha;
+        const jsonStr = JSON.stringify(groupsData, null, 2);
+        const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+
+        const putRes = await fetch(apiUrl, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "Update groups via admin panel [skip ci]",
+            content: b64,
+            sha: sha,
+            branch: branch
+          })
+        });
+        if (!putRes.ok) throw new Error("GitHub میں سیو نہیں ہو سکا (" + putRes.status + ")");
+        alert("اپ ڈیٹ شدہ groups.json GitHub میں سیو ہو گئی!");
+      } catch (e) {
+        alert("خرابی: " + e.message);
+      }
+    }
+
+    function renderList() {
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const cat = document.getElementById("catFilter").value;
+      const listEl = document.getElementById("groupsList");
+
+      const indexed = groupsData
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          const catOk = cat === "ALL" || item.category === cat;
+          const text = `${item.name || ""} ${item.category || ""} ${item.link || ""}`.toLowerCase();
+          const qOk = !q || text.includes(q);
+          return catOk && qOk;
+        });
+
+      document.getElementById("statsBar").textContent = `دکھائے گئے: ${indexed.length} / کل: ${groupsData.length}`;
+
+      if (!indexed.length) {
+        listEl.innerHTML = '<div class="empty">کوئی گروپ نہیں ملا۔</div>';
+        return;
+      }
+
+      listEl.innerHTML = indexed.map(({ item, idx }) => `
+        <div class="item">
+          <div class="meta">
+            <span class="gcat">${esc(item.category || "General & All Mix")}</span>
+            <div class="gname">${esc(item.name || "WhatsApp Group")}</div>
+            <div class="glink">${esc(item.link || "")}</div>
+          </div>
+          <button class="btn-del" onclick="deleteGroup(${idx})">ڈیلیٹ کریں</button>
+        </div>
+      `).join("");
+    }
+
+    loadFromJson();
+  </script>
+</body>
+</html>
