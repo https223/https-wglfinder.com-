@@ -1,3 +1,4 @@
+import html as html_lib
 import json
 import os
 import re
@@ -8,7 +9,6 @@ from bs4 import BeautifulSoup
 
 DATA_FILE = "groups.json"
 MAX_NEW_PER_RUN = 40
-TARGET_PRIORITY_NEW_MIN = 20
 TARGET_PRIORITY_NEW_MAX = 25
 MAX_TOTAL_GROUPS = 600
 CLEAN_OLD_DEAD_LINKS = True
@@ -18,31 +18,21 @@ DEFAULT_WORKER_API = "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url
 WA_VERIFY_API_URL = (os.environ.get("WA_VERIFY_API_URL") or DEFAULT_WORKER_API).strip()
 WA_VERIFY_API_KEY = os.environ.get("WA_VERIFY_API_KEY", "").strip()
 
-OPEN_SOURCES = [
-    # Facebook sources
-    "https://mbasic.facebook.com/public/whatsapp-group-links",
-    "https://mbasic.facebook.com/public/girls-whatsapp-group",
-    "https://mbasic.facebook.com/public/dating-whatsapp-group",
-    "https://mbasic.facebook.com/public/friendship-whatsapp-group",
-    "https://mbasic.facebook.com/public/chat-whatsapp-group",
-    "https://m.facebook.com/search/posts/?q=chat.whatsapp.com",
-    "https://m.facebook.com/search/posts/?q=chat.whatsapp.com%20girls",
-    "https://m.facebook.com/search/posts/?q=chat.whatsapp.com%20friendship",
+SEARCH_QUERIES = [
+    '"chat.whatsapp.com" whatsapp group',
+    '"chat.whatsapp.com" girls dating',
+    '"chat.whatsapp.com" friendship chat',
+    '"chat.whatsapp.com" adult 18+',
+    '"chat.whatsapp.com" earning crypto jobs',
+    '"chat.whatsapp.com" gaming pubg free fire',
+    'site:chat.whatsapp.com',
+    'site:facebook.com "chat.whatsapp.com"',
+    'site:pinterest.com "chat.whatsapp.com"',
+    'site:blogspot.com "chat.whatsapp.com"'
+]
 
-    # Pinterest sources
-    "https://www.pinterest.com/search/pins/?q=chat.whatsapp.com",
-    "https://www.pinterest.com/search/pins/?q=whatsapp%20group%20link",
-    "https://www.pinterest.com/search/pins/?q=girls%20whatsapp%20group%20link",
-    "https://www.pinterest.com/search/pins/?q=friendship%20whatsapp%20group",
-    "https://www.pinterest.com/search/pins/?q=dating%20whatsapp%20group",
-
-    # GitHub, Reddit, Pastebin & Directories
+DIRECT_PAGES = [
     "https://api.github.com/search/code?q=%22chat.whatsapp.com%22&per_page=30",
-    "https://www.reddit.com/search/?q=chat.whatsapp.com&sort=new",
-    "https://www.reddit.com/r/whatsapp/search/?q=chat.whatsapp.com&restrict_sr=on&sort=new",
-    "https://www.reddit.com/r/WhatsAppGroupLinks/new/",
-    "https://www.reddit.com/r/whatsappgroups/new/",
-    "https://pastebin.com/archive",
     "https://www.shareyourgroup.com/",
     "https://groupizo.com/",
     "https://groupsgyani.org/",
@@ -111,9 +101,14 @@ CATEGORIES = {
 }
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Accept-Language": "en-US,en;q=0.9"
 }
+
+def clean_group_name(raw_name, fallback=""):
+    cleaned = html_lib.unescape(str(raw_name or "")).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned if cleaned else fallback
 
 def load_existing_groups():
     if os.path.exists(DATA_FILE):
@@ -138,18 +133,21 @@ def extract_invite_code(invite_url):
 
 def check_active_via_api(invite_url, fallback_label=""):
     clean_url = (invite_url or "").strip()
+    fallback_clean = clean_group_name(fallback_label, "")
     if not is_valid_whatsapp_url(clean_url) or not WA_VERIFY_API_URL:
         return False, ""
 
     code = extract_invite_code(clean_url)
+    default_name = fallback_clean or f"Group {code[:8]}"
+
     if "{url}" in WA_VERIFY_API_URL or "{code}" in WA_VERIFY_API_URL:
         endpoint = (
-            WA_VERIFY_API_URL.replace("{url}", urllib.parse.quote(clean_url))
-            .replace("{code}", urllib.parse.quote(code))
+            WA_VERIFY_API_URL.replace("{url}", urllib.parse.quote(clean_url, safe=""))
+            .replace("{code}", urllib.parse.quote(code, safe=""))
         )
     else:
         sep = "&" if "?" in WA_VERIFY_API_URL else "?"
-        endpoint = f"{WA_VERIFY_API_URL}{sep}url={urllib.parse.quote(clean_url)}"
+        endpoint = f"{WA_VERIFY_API_URL}{sep}url={urllib.parse.quote(clean_url, safe='')}"
 
     req_headers = dict(HEADERS)
     if WA_VERIFY_API_KEY:
@@ -168,7 +166,7 @@ def check_active_via_api(invite_url, fallback_label=""):
                 data = json.loads(raw)
             except Exception:
                 is_live = raw.lower() in {"true", "active", "live", "valid", "ok", "1"}
-                return is_live, (fallback_label or f"Group {code[:8]}")
+                return is_live, default_name
 
             if isinstance(data, dict):
                 payload = data.get("data") if isinstance(data.get("data"), dict) else data
@@ -182,7 +180,8 @@ def check_active_via_api(invite_url, fallback_label=""):
                 )
                 if not active_flag:
                     return False, ""
-                api_name = str(payload.get("name") or payload.get("group_name") or fallback_label or f"Group {code[:8]}").strip()
+                raw_api_name = payload.get("name") or payload.get("group_name") or default_name
+                api_name = clean_group_name(raw_api_name, default_name)
                 return True, api_name
             return False, ""
     except Exception as e:
@@ -219,19 +218,12 @@ def fetch_page_html(url):
         print(f"Error fetching {url}: {e}")
         return ""
 
-def detect_source_type(url):
-    u = (url or "").lower()
-    if "facebook.com" in u:
-        return "Facebook"
-    if "pinterest.com" in u:
-        return "Pinterest"
-    if "github.com" in u:
-        return "GitHub"
-    if "reddit.com" in u:
-        return "Reddit"
-    if "pastebin.com" in u:
-        return "Pastebin"
-    return "Web Directory"
+def unwrap_ddg_url(href):
+    if "uddg=" in href:
+        m = re.search(r"uddg=([^&]+)", href)
+        if m:
+            return urllib.parse.unquote(m.group(1))
+    return href
 
 def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=True, max_subpages=6):
     found = []
@@ -244,9 +236,10 @@ def extract_wa_links_from_html(html, base_url="", source_label="", deep_crawl=Tr
 
     if deep_crawl:
         for a_tag in soup.find_all("a", href=True):
-            href = urllib.parse.urljoin(base_url, a_tag["href"].strip()) if base_url else a_tag["href"].strip()
+            raw_href = unwrap_ddg_url(a_tag["href"].strip())
+            href = urllib.parse.urljoin(base_url, raw_href) if base_url else raw_href
             if href.startswith("http") and "chat.whatsapp.com" not in href:
-                if not any(skip in href.lower() for skip in ["google.com", "whatsapp.com", "youtube.com", "instagram.com", "twitter.com", "x.com"]):
+                if not any(skip in href.lower() for skip in ["duckduckgo.com", "google.com", "whatsapp.com", "youtube.com", "instagram.com", "twitter.com", "x.com"]):
                     if href not in secondary_pages:
                         secondary_pages.append(href)
 
@@ -315,6 +308,8 @@ def main():
             old_item["status"] = "active"
             old_item["verified"] = True
             old_item["last_checked"] = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
+        else:
+            old_item["name"] = clean_group_name(old_item.get("name", ""), old_item.get("name", ""))
         old_item["top_score"] = compute_top_score(old_item)
         active_existing.append(old_item)
         seen_urls.add(link)
@@ -322,17 +317,25 @@ def main():
     priority_candidates = []
     other_candidates = []
 
-    for src_url in OPEN_SOURCES:
+    for q in SEARCH_QUERIES:
+        ddg_url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(q)}"
+        html = fetch_page_html(ddg_url)
+        for link, ctx in extract_wa_links_from_html(html, base_url=ddg_url, source_label=f"Search {q}", deep_crawl=True, max_subpages=6):
+            if has_priority_match(ctx):
+                priority_candidates.append((link, ctx, "Friendship & Chatting", "Web Search"))
+            else:
+                other_candidates.append((link, ctx, "General & All Mix", "Web Search"))
+
+    for src_url in DIRECT_PAGES:
         src_url = src_url.strip()
         if not src_url:
             continue
-        src_type = detect_source_type(src_url)
         html = fetch_page_html(src_url)
-        for link, ctx in extract_wa_links_from_html(html, base_url=src_url, source_label=f"{src_type} {src_url}", deep_crawl=True, max_subpages=6):
+        for link, ctx in extract_wa_links_from_html(html, base_url=src_url, source_label=f"Page {src_url}", deep_crawl=True, max_subpages=6):
             if has_priority_match(ctx):
-                priority_candidates.append((link, ctx, "Friendship & Chatting", src_type))
+                priority_candidates.append((link, ctx, "Friendship & Chatting", "Web Page"))
             else:
-                other_candidates.append((link, ctx, "General & All Mix", src_type))
+                other_candidates.append((link, ctx, "General & All Mix", "Web Page"))
 
     print(f"Candidates -> priority: {len(priority_candidates)}, other: {len(other_candidates)}")
 
