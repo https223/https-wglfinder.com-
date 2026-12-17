@@ -1,0 +1,39 @@
+name: Update WhatsApp Groups
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-groups:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install beautifulsoup4
+
+      - name: Run update_groups.py
+        run: python update_groups.py
+
+      - name: Commit and push updated groups.json
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add groups.json
+          if ! git diff --staged --quiet; then
+            git commit -m "Update active WhatsApp groups [skip ci]"
+            git push
+          else
+            echo "No changes to groups.json"
+          fi

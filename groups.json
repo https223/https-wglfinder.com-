@@ -1,0 +1,67 @@
+[
+  {
+    "name": "Girls & Dating Chat Lounge",
+    "description": "Active social & girls dating chat group for friendly conversation.",
+    "context_text": "CustomSite https://www.shareyourgroup.com/ girls dating chat friendly group",
+    "link": "https://chat.whatsapp.com/ExampleGirlsDatingGroup01",
+    "status": "active",
+    "source_type": "Custom Site",
+    "category": "Girls & Dating Chat",
+    "top_featured": true,
+    "added_at": "2026-12-17 02:54 UTC",
+    "last_checked": "2026-12-17 02:54 UTC",
+    "top_score": 825
+  },
+  {
+    "name": "Friends & Chatting Adda",
+    "description": "Daily friendship and chatting group with active members.",
+    "context_text": "CustomSite https://groupizo.com/ friendship friends chatting social group",
+    "link": "https://chat.whatsapp.com/ExampleFriendshipChat02",
+    "status": "active",
+    "source_type": "Custom Site",
+    "category": "Friendship & Chatting",
+    "top_featured": true,
+    "added_at": "2026-12-17 02:54 UTC",
+    "last_checked": "2026-12-17 02:54 UTC",
+    "top_score": 775
+  },
+  {
+    "name": "18+ Adult Hangout Zone",
+    "description": "18+ adult discussion and social group.",
+    "context_text": "Public / FB / Directory adult 18+ chat group",
+    "link": "https://chat.whatsapp.com/ExampleAdultZone03",
+    "status": "active",
+    "source_type": "Public / FB / Directory",
+    "category": "Adult & 18+",
+    "top_featured": true,
+    "added_at": "2026-12-17 02:54 UTC",
+    "last_checked": "2026-12-17 02:54 UTC",
+    "top_score": 722
+  },
+  {
+    "name": "PUBG & Free Fire Squad",
+    "description": "Active mobile gaming group for squad matches and tournaments.",
+    "context_text": "CustomSite https://groupsgyani.org/ gaming pubg free fire",
+    "link": "https://chat.whatsapp.com/ExampleGamingSquad04",
+    "status": "active",
+    "source_type": "Custom Site",
+    "category": "Gaming",
+    "top_featured": false,
+    "added_at": "2026-12-17 02:54 UTC",
+    "last_checked": "2026-12-17 02:54 UTC",
+    "top_score": 55
+  },
+  {
+    "name": "Online Earning & Crypto Hub",
+    "description": "Updates on online earning, freelance work, and crypto market.",
+    "context_text": "CustomSite https://wath.app/ online earning crypto trading",
+    "link": "https://chat.whatsapp.com/ExampleEarningHub05",
+    "status": "active",
+    "source_type": "Custom Site",
+    "category": "Online Earning",
+    "top_featured": false,
+    "added_at": "2026-12-17 02:54 UTC",
+    "last_checked": "2026-12-17 02:54 UTC",
+    "top_score": 55
+  }
+]
