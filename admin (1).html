@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WGLFinder Admin Panel — Firebase Bulk Manager</title>
+  <style>
+    :root {
+      --bg: #0b1016;
+      --card: #121a24;
+      --card-2: #182230;
+      --text: #eef3f8;
+      --muted: #93a4b8;
+      --accent: #25d366;
+      --accent-2: #008055;
+      --border: #263445;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 16px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .top {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center; margin-bottom: 16px;
+    }
+    .top h1 { margin: 0; font-size: 20px; }
+    .top p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      background: var(--card); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 999px; font-size: 13px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 16px;
+    }
+    textarea, input, select {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 14px; outline: none;
+    }
+    textarea { min-height: 135px; resize: vertical; line-height: 1.5; direction: ltr; text-align: left; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    button { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-add { background: var(--accent); color: #062111; }
+    .btn-add:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-del {
+      background: rgba(239, 68, 68, 0.16); color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35); padding: 7px 11px; font-size: 12px;
+    }
+    .progress-box { margin-top: 12px; font-size: 13px; color: var(--muted); }
+    .bar { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar > i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 0.25s; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .toolbar input { flex: 1 1 240px; }
+    .toolbar select { width: auto; min-width: 190px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+    .group {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; display: flex; gap: 12px; align-items: flex-start;
+    }
+    .dp {
+      width: 54px; height: 54px; border-radius: 50%; background: var(--accent-2);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; color: #fff; overflow: hidden; position: relative;
+    }
+    .dp img { width: 100%; height: 100%; object-fit: cover; position: relative; z-index: 2; }
+    .meta { flex: 1; min-width: 0; }
+    .name { font-weight: 700; font-size: 15px; word-break: break-word; }
+    .cat {
+      display: inline-block; margin-top: 4px; font-size: 11px;
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(37, 211, 102, 0.14); color: #86efac;
+    }
+    .metrics { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .link {
+      margin-top: 6px; font-size: 12px; color: var(--muted);
+      direction: ltr; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+    .actions a { color: #6ee7b7; font-size: 12px; text-decoration: none; }
+    .log {
+      margin-top: 10px; max-height: 150px; overflow: auto;
+      font-family: ui-monospace, monospace; font-size: 12px;
+      color: var(--muted); background: #090d12; padding: 10px; border-radius: 10px;
+      direction: ltr; text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>WGLFinder ایڈمن پینل</h1>
+        <p>بلک لنکس ڈالیں → خودکار نام، DP اور کیٹگری → براہِ راست <b>whatsapp_groups</b> فائر بیس میں محفوظ</p>
+      </div>
+      <div class="stats">
+        <div class="pill">کل لائیو گروپس: <strong id="totalCount">0</strong></div>
+        <div class="pill">باقی قطار: <strong id="queueCount">0</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label for="bulkLinks" style="display:block;font-weight:600;margin-bottom:8px;">
+        واٹس ایپ گروپ لنکس پیسٹ کریں (ہر لائن میں ایک یا مکس ٹیکسٹ)
+      </label>
+      <textarea id="bulkLinks" placeholder="https://chat.whatsapp.com/ABC...&#10;https://chat.whatsapp.com/XYZ..."></textarea>
+
+      <div class="row">
+        <button id="addBtn" class="btn-add" type="button">شامل اور سنک کریں</button>
+        <button id="clearInputBtn" class="btn-ghost" type="button">باکس صاف کریں</button>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);">
+          <input type="checkbox" id="skipDeadCheck" style="width:auto;" checked />
+          اگر API لائیو کی تصدیق نہ کرے تب بھی محفوظ کریں
+        </label>
+      </div>
+
+      <div class="progress-box">
+        <div id="statusText">تیار ہے</div>
+        <div class="bar"><i id="progressBar"></i></div>
+      </div>
+      <div id="logBox" class="log">Waiting for links...</div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="نام، کیٹگری یا لنک سے تلاش کریں..." />
+        <select id="categoryFilter">
+          <option value="ALL">تمام کیٹگریز</option>
+        </select>
+      </div>
+      <div id="groupsGrid" class="grid"></div>
+    </div>
+  </div>
+
+  <!-- Same Firebase Compat SDK as your index.html -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+  <script>
+    // EXACT Firebase config from your index.html
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHZqXvXDmHzNYTJTqHFXGncp22hs9bKy8",
+      authDomain: "addearn-8e4b6.firebaseapp.com",
+      databaseURL: "https://addearn-8e4b6-default-rtdb.firebaseio.com",
+      projectId: "addearn-8e4b6",
+      storageBucket: "addearn-8e4b6.firebasestorage.app",
+      messagingSenderId: "156218824451",
+      appId: "1:156218824451:web:3fd1b0b0de401b8fa6bb36",
+      measurementId: "G-3H6V6DXWWW"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const groupsRef = db.ref("whatsapp_groups");
+    const WORKER_API = "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url}";
+
+    // Same helper functions as your index.html so keys match 100%
+    function normalizeLink(rawLink) {
+      if (!rawLink) return "";
+      return rawLink.split('?')[0].trim().toLowerCase();
+    }
+
+    function makeGroupKey(rawLink) {
+      return btoa(unescape(encodeURIComponent(normalizeLink(rawLink)))).replace(/[.#$\[\]]/g, "_");
+    }
+
+    // Category rules matching your index.html categories
+    const CATEGORY_RULES = [
+      ["Dating & Chat", ["girl", "girls", "dating", "date", "single", "crush", "romance", "flirt", "ladies", "women", "adult", "18+", "hot", "sexy"]],
+      ["Friendship", ["friend", "friends", "friendship", "chat", "chatting", "dosti", "yaar", "hangout", "social", "mingle"]],
+      ["Crypto", ["crypto", "binance", "usdt", "bitcoin", "btc", "trading", "forex", "airdrop", "earn", "earning"]],
+      ["Tech", ["tech", "ai", "coding", "python", "html", "programming", "software", "android", "apk", "app", "web"]],
+      ["Study", ["study", "education", "exam", "notes", "pdf", "student", "university", "college", "school", "course", "upsc", "css"]],
+      ["Islamic", ["islamic", "islam", "quran", "hadith", "naat", "bayan", "deen", "allah", "ramadan", "namaz"]],
+      ["Gaming", ["game", "gaming", "pubg", "free fire", "bgmi", "cod", "ludo", "minecraft", "esports"]],
+      ["Jobs", ["job", "jobs", "hiring", "vacancy", "career", "work", "freelance", "rozgar", "remote"]],
+      ["Videos", ["video", "videos", "reels", "movie", "movies", "funny", "memes", "status", "shayari", "music", "song"]],
+      ["Sports", ["sport", "sports", "cricket", "ipl", "football", "fifa", "match"]]
+    ];
+
+    function detectCategory(name) {
+      const lower = (name || "").toLowerCase();
+      for (const [cat, words] of CATEGORY_RULES) {
+        if (words.some(w => lower.includes(w))) return cat;
+      }
+      return "Other";
+    }
+
+    const bulkLinksEl = document.getElementById("bulkLinks");
+    const addBtn = document.getElementById("addBtn");
+    const clearInputBtn = document.getElementById("clearInputBtn");
+    const skipDeadCheck = document.getElementById("skipDeadCheck");
+    const statusText = document.getElementById("statusText");
+    const progressBar = document.getElementById("progressBar");
+    const logBox = document.getElementById("logBox");
+    const totalCount = document.getElementById("totalCount");
+    const queueCount = document.getElementById("queueCount");
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const groupsGrid = document.getElementById("groupsGrid");
+
+    let allGroups = [];
+    let existingKeys = new Set();
+    let isProcessing = false;
+
+    [...CATEGORY_RULES.map(c => c[0]), "Other"].forEach(cat => {
+      const opt = document.createElement("option");
+      opt.value = cat;
+      opt.textContent = cat;
+      categoryFilter.appendChild(opt);
+    });
+
+    function log(msg) {
+      const time = new Date().toLocaleTimeString();
+      logBox.textContent = `[${time}] ${msg}\n` + logBox.textContent.slice(0, 8000);
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function extractLinks(text) {
+      const matches = text.match(/https?:\/\/chat\.whatsapp\.com\/([A-Za-z0-9]{10,28})/gi) || [];
+      const seen = new Set();
+      const out = [];
+      for (const raw of matches) {
+        const m = raw.match(/chat\.whatsapp\.com\/([A-Za-z0-9]{10,28})/i);
+        if (!m) continue;
+        const code = m[1];
+        const link = `https://chat.whatsapp.com/${code}`;
+        const key = makeGroupKey(link);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ code, link, key });
+      }
+      return out;
+    }
+
+    async function fetchMeta(link, code) {
+      let result = {
+        active: false,
+        name: `Group ${code.slice(0, 8)}`,
+        dp: ""
+      };
+
+      // 1) Try Cloudflare Worker API
+      try {
+        const res = await fetch(WORKER_API.replace("{url}", encodeURIComponent(link)), { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const p = (data && typeof data.data === "object") ? data.data : data;
+          const status = String(p?.status || data?.status || "").toLowerCase();
+          result.active = Boolean(
+            p?.active || p?.is_active || p?.valid || p?.live ||
+            ["active", "live", "valid", "ok", "true"].includes(status)
+          );
+          if (p?.name || p?.group_name || p?.title) {
+            result.name = String(p.name || p.group_name || p.title).trim();
+          }
+          if (p?.dp || p?.image || p?.avatar || p?.icon) {
+            result.dp = String(p.dp || p.image || p.avatar || p.icon).trim();
+          }
+        }
+      } catch (e) {}
+
+      // 2) Fallback to Microlink (same as your index.html) if DP or name is missing
+      if (!result.dp || result.name.startsWith("Group ")) {
+        try {
+          const res2 = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(link)}`);
+          const json = await res2.json();
+          if (json && json.status === "success" && json.data) {
+            if (!result.dp) {
+              if (json.data.image && json.data.image.url) result.dp = json.data.image.url;
+              else if (json.data.logo && json.data.logo.url) result.dp = json.data.logo.url;
+            }
+            if (result.name.startsWith("Group ") && json.data.title) {
+              result.name = String(json.data.title).replace(/\s*-\s*WhatsApp Group Invite/i, "").trim();
+            }
+          }
+        } catch (e) {}
+      }
+
+      return result;
+    }
+
+    function renderGroups() {
+      const q = searchInput.value.trim().toLowerCase();
+      const cat = categoryFilter.value;
+
+      const filtered = allGroups.filter(g => {
+        const matchCat = cat === "ALL" || (g.category || "Other") === cat;
+        const matchQ = !q ||
+          (g.name || "").toLowerCase().includes(q) ||
+          (g.category || "").toLowerCase().includes(q) ||
+          (g.link || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      totalCount.textContent = String(allGroups.length);
+      groupsGrid.innerHTML = "";
+
+      if (!filtered.length) {
+        groupsGrid.innerHTML = `<p style="color:var(--muted);">کوئی گروپ نہیں ملا۔</p>`;
+        return;
+      }
+
+      for (const g of filtered) {
+        const card = document.createElement("div");
+        card.className = "group";
+        const displayName = g.name || "WhatsApp Group";
+        const initials = displayName.slice(0, 2).toUpperCase();
+        const dpImg = (g.dp && g.dp.startsWith("http"))
+          ? `<img src="${escapeHtml(g.dp)}" alt="" onerror="this.remove();" />`
+          : "";
+
+        card.innerHTML = `
+          <div class="dp">${dpImg}<span>${escapeHtml(initials)}</span></div>
+          <div class="meta">
+            <div class="name">${escapeHtml(displayName)}</div>
+            <span class="cat">${escapeHtml(g.category || "Other")}</span>
+            <div class="metrics">👁 ${Number(g.views || 0)} &nbsp;|&nbsp; 🖱 ${Number(g.clicks || 0)}</div>
+            <div class="link">${escapeHtml(g.link || "")}</div>
+            <div class="actions">
+              <a href="${escapeHtml(g.link || "#")}" target="_blank" rel="noopener">کھولیں</a>
+              <button class="btn-del" data-id="${escapeHtml(g.fbId)}">ڈیلیٹ</button>
+            </div>
+          </div>
+        `;
+
+        card.querySelector(".btn-del").addEventListener("click", async () => {
+          if (!confirm(`کیا آپ "${displayName}" کو ڈیلیٹ کرنا چاہتے ہیں؟`)) return;
+          await db.ref(`whatsapp_groups/${g.fbId}`).remove();
+          log(`Deleted: ${displayName}`);
+        });
+
+        groupsGrid.appendChild(card);
+      }
+    }
+
+    // Real-time sync with whatsapp_groups
+    groupsRef.on("value", (snapshot) => {
+      const list = [];
+      const keys = new Set();
+      if (snapshot.exists()) {
+        snapshot.forEach((child) => {
+          const val = child.val() || {};
+          if (!val.link) return;
+          const k = val.key || makeGroupKey(val.link);
+          keys.add(k);
+          list.push({ fbId: child.key, key: k, ...val });
+        });
+      }
+      list.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+      allGroups = list;
+      existingKeys = keys;
+      renderGroups();
+    });
+
+    clearInputBtn.addEventListener("click", () => { bulkLinksEl.value = ""; });
+    searchInput.addEventListener("input", renderGroups);
+    categoryFilter.addEventListener("change", renderGroups);
+
+    addBtn.addEventListener("click", async () => {
+      if (isProcessing) return;
+      const items = extractLinks(bulkLinksEl.value);
+      if (!items.length) {
+        alert("کوئی درست واٹس ایپ گروپ لنک نہیں ملا۔");
+        return;
+      }
+
+      isProcessing = true;
+      addBtn.disabled = true;
+      let added = 0;
+      let skipped = 0;
+
+      for (let i = 0; i < items.length; i++) {
+        const { code, link, key } = items[i];
+        queueCount.textContent = String(items.length - i);
+        progressBar.style.width = `${Math.round(((i + 1) / items.length) * 100)}%`;
+        statusText.textContent = `چیک ہو رہا ہے ${i + 1} / ${items.length}...`;
+
+        if (existingKeys.has(key)) {
+          skipped++;
+          log(`Duplicate skipped: ${link}`);
+          continue;
+        }
+
+        const meta = await fetchMeta(link, code);
+        if (!meta.active && !skipDeadCheck.checked) {
+          skipped++;
+          log(`Inactive/skipped: ${link}`);
+          continue;
+        }
+
+        const category = detectCategory(meta.name);
+        await groupsRef.push({
+          key: key,
+          name: meta.name,
+          category: category,
+          link: link,
+          dp: meta.dp,
+          views: 0,
+          clicks: 0,
+          timestamp: Date.now()
+        });
+
+        existingKeys.add(key);
+        added++;
+        log(`Added [${category}]: ${meta.name}`);
+      }
+
+      queueCount.textContent = "0";
+      statusText.textContent = `مکمل — شامل: ${added}، چھوڑے گئے: ${skipped}`;
+      isProcessing = false;
+      addBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>
