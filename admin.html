@@ -13,6 +13,7 @@
       --muted: #93a4b8;
       --accent: #25d366;
       --accent-2: #008055;
+      --warn: #f59e0b;
       --border: #263445;
     }
     * { box-sizing: border-box; }
@@ -45,7 +46,8 @@
     .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
     button { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 14px; }
     .btn-add { background: var(--accent); color: #062111; }
-    .btn-add:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-warn { background: var(--warn); color: #1b1203; }
+    .btn-add:disabled, .btn-warn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
     .btn-del {
       background: rgba(239, 68, 68, 0.16); color: #fca5a5;
@@ -83,11 +85,17 @@
     .actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
     .actions a { color: #6ee7b7; font-size: 12px; text-decoration: none; }
     .log {
-      margin-top: 10px; max-height: 150px; overflow: auto;
+      margin-top: 10px; max-height: 160px; overflow: auto;
       font-family: ui-monospace, monospace; font-size: 12px;
       color: var(--muted); background: #090d12; padding: 10px; border-radius: 10px;
       direction: ltr; text-align: left;
     }
+    .pending-row {
+      display: flex; justify-content: space-between; gap: 10px; align-items: center;
+      padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px;
+      direction: ltr; text-align: left;
+    }
+    .pending-row:last-child { border-bottom: 0; }
   </style>
 </head>
 <body>
@@ -95,27 +103,25 @@
     <div class="top">
       <div>
         <h1>WGLFinder ایڈمن پینل</h1>
-        <p>بلک لنکس ڈالیں → خودکار نام، DP اور کیٹگری → براہِ راست <b>whatsapp_groups</b> فائر بیس میں محفوظ</p>
+        <p>10 کے بیچ + 3s وقفہ + نزولی ترتیب (آخر والا لنک سب سے اوپر) → صرف مکمل گروپس <b>whatsapp_groups</b> میں لائیو</p>
       </div>
       <div class="stats">
         <div class="pill">کل لائیو گروپس: <strong id="totalCount">0</strong></div>
+        <div class="pill">Missing DP (روکے گئے): <strong id="pendingCount">0</strong></div>
         <div class="pill">باقی قطار: <strong id="queueCount">0</strong></div>
       </div>
     </div>
 
     <div class="card">
       <label for="bulkLinks" style="display:block;font-weight:600;margin-bottom:8px;">
-        واٹس ایپ گروپ لنکس پیسٹ کریں (ہر لائن میں ایک یا مکس ٹیکسٹ)
+        واٹس ایپ گروپ لنکس پیسٹ کریں (اوپر سے نیچے فیچ ہوں گے، آخر والا لنک سب سے اوپر آئے گا)
       </label>
       <textarea id="bulkLinks" placeholder="https://chat.whatsapp.com/ABC...&#10;https://chat.whatsapp.com/XYZ..."></textarea>
 
       <div class="row">
         <button id="addBtn" class="btn-add" type="button">شامل اور سنک کریں</button>
+        <button id="retryMissingBtn" class="btn-warn" type="button" disabled>Retry Missing DP</button>
         <button id="clearInputBtn" class="btn-ghost" type="button">باکس صاف کریں</button>
-        <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);">
-          <input type="checkbox" id="skipDeadCheck" style="width:auto;" checked />
-          اگر API لائیو کی تصدیق نہ کرے تب بھی محفوظ کریں
-        </label>
       </div>
 
       <div class="progress-box">
@@ -123,6 +129,11 @@
         <div class="bar"><i id="progressBar"></i></div>
       </div>
       <div id="logBox" class="log">Waiting for links...</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px;">روکے گئے / Missing DP گروپس (لائیو نہیں کیے گئے)</h2>
+      <div id="pendingBox" style="color:var(--muted);font-size:13px;">کوئی گروپ پینڈنگ نہیں۔</div>
     </div>
 
     <div class="card">
@@ -136,12 +147,10 @@
     </div>
   </div>
 
-  <!-- Same Firebase Compat SDK as your index.html -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <script>
-    // EXACT Firebase config from your index.html
     const firebaseConfig = {
       apiKey: "AIzaSyAHZqXvXDmHzNYTJTqHFXGncp22hs9bKy8",
       authDomain: "addearn-8e4b6.firebaseapp.com",
@@ -156,19 +165,23 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     const groupsRef = db.ref("whatsapp_groups");
+    const pendingRef = db.ref("whatsapp_groups_pending");
     const WORKER_API = "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url}";
+        const BATCH_SIZE = 10;
+    const BATCH_DELAY_MS = 3000;
+    const AUTO_RETRIES = 2;
 
-    // Same helper functions as your index.html so keys match 100%
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
     function normalizeLink(rawLink) {
       if (!rawLink) return "";
-      return rawLink.split('?')[0].trim().toLowerCase();
+      return rawLink.split("?")[0].trim().toLowerCase();
     }
 
     function makeGroupKey(rawLink) {
       return btoa(unescape(encodeURIComponent(normalizeLink(rawLink)))).replace(/[.#$\[\]]/g, "_");
     }
 
-    // Category rules matching your index.html categories
     const CATEGORY_RULES = [
       ["Dating & Chat", ["girl", "girls", "dating", "date", "single", "crush", "romance", "flirt", "ladies", "women", "adult", "18+", "hot", "sexy"]],
       ["Friendship", ["friend", "friends", "friendship", "chat", "chatting", "dosti", "yaar", "hangout", "social", "mingle"]],
@@ -192,18 +205,21 @@
 
     const bulkLinksEl = document.getElementById("bulkLinks");
     const addBtn = document.getElementById("addBtn");
+    const retryMissingBtn = document.getElementById("retryMissingBtn");
     const clearInputBtn = document.getElementById("clearInputBtn");
-    const skipDeadCheck = document.getElementById("skipDeadCheck");
     const statusText = document.getElementById("statusText");
     const progressBar = document.getElementById("progressBar");
     const logBox = document.getElementById("logBox");
     const totalCount = document.getElementById("totalCount");
+    const pendingCount = document.getElementById("pendingCount");
     const queueCount = document.getElementById("queueCount");
     const searchInput = document.getElementById("searchInput");
     const categoryFilter = document.getElementById("categoryFilter");
     const groupsGrid = document.getElementById("groupsGrid");
+    const pendingBox = document.getElementById("pendingBox");
 
     let allGroups = [];
+    let pendingGroups = [];
     let existingKeys = new Set();
     let isProcessing = false;
 
@@ -216,7 +232,7 @@
 
     function log(msg) {
       const time = new Date().toLocaleTimeString();
-      logBox.textContent = `[${time}] ${msg}\n` + logBox.textContent.slice(0, 8000);
+      logBox.textContent = `[${time}] ${msg}\n` + logBox.textContent.slice(0, 9000);
     }
 
     function escapeHtml(s) {
@@ -242,51 +258,73 @@
       return out;
     }
 
-    async function fetchMeta(link, code) {
-      let result = {
-        active: false,
-        name: `Group ${code.slice(0, 8)}`,
-        dp: ""
-      };
+    function isValidDp(url) {
+      return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+    }
 
-      // 1) Try Cloudflare Worker API
+    function isValidName(name, code) {
+      const clean = String(name || "").trim();
+      if (!clean) return false;
+      if (clean === `Group ${code.slice(0, 8)}`) return false;
+      if (/whatsapp group invite$/i.test(clean)) return false;
+      return true;
+    }
+
+    async function fetchMetaOnce(link, code) {
+      let name = "";
+      let dp = "";
+
       try {
         const res = await fetch(WORKER_API.replace("{url}", encodeURIComponent(link)), { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           const p = (data && typeof data.data === "object") ? data.data : data;
-          const status = String(p?.status || data?.status || "").toLowerCase();
-          result.active = Boolean(
-            p?.active || p?.is_active || p?.valid || p?.live ||
-            ["active", "live", "valid", "ok", "true"].includes(status)
-          );
-          if (p?.name || p?.group_name || p?.title) {
-            result.name = String(p.name || p.group_name || p.title).trim();
-          }
-          if (p?.dp || p?.image || p?.avatar || p?.icon) {
-            result.dp = String(p.dp || p.image || p.avatar || p.icon).trim();
-          }
+          name = String(p?.name || p?.group_name || p?.title || "").trim();
+          dp = String(p?.dp || p?.image || p?.avatar || p?.icon || "").trim();
         }
-      } catch (e) {}
+      } catch (_) {}
 
-      // 2) Fallback to Microlink (same as your index.html) if DP or name is missing
-      if (!result.dp || result.name.startsWith("Group ")) {
+      if (!isValidDp(dp) || !isValidName(name, code)) {
         try {
           const res2 = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(link)}`);
           const json = await res2.json();
           if (json && json.status === "success" && json.data) {
-            if (!result.dp) {
-              if (json.data.image && json.data.image.url) result.dp = json.data.image.url;
-              else if (json.data.logo && json.data.logo.url) result.dp = json.data.logo.url;
+            if (!isValidDp(dp)) {
+              if (json.data.image && json.data.image.url) dp = json.data.image.url;
+              else if (json.data.logo && json.data.logo.url) dp = json.data.logo.url;
             }
-            if (result.name.startsWith("Group ") && json.data.title) {
-              result.name = String(json.data.title).replace(/\s*-\s*WhatsApp Group Invite/i, "").trim();
+            if (!isValidName(name, code) && json.data.title) {
+              name = String(json.data.title).replace(/\s*-\s*WhatsApp Group Invite/i, "").trim();
             }
           }
-        } catch (e) {}
+        } catch (_) {}
       }
 
-      return result;
+      if (isValidDp(dp) && isValidName(name, code)) {
+        return { complete: true, name, dp: dp.trim() };
+      }
+      return { complete: false, name, dp };
+    }
+
+    async function fetchMetaWithRetry(link, code, retries = AUTO_RETRIES) {
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        const meta = await fetchMetaOnce(link, code);
+        if (meta.complete) return meta;
+        if (attempt < retries) await sleep(1200 * (attempt + 1));
+      }
+      return { complete: false };
+    }
+
+    function renderPending() {
+      pendingCount.textContent = String(pendingGroups.length);
+      retryMissingBtn.disabled = isProcessing || pendingGroups.length === 0;
+      if (!pendingGroups.length) {
+        pendingBox.innerHTML = `<div style="color:var(--muted);font-size:13px;">کوئی گروپ پینڈنگ نہیں۔</div>`;
+        return;
+      }
+      pendingBox.innerHTML = pendingGroups
+        .map(p => `<div class="pending-row"><span>${escapeHtml(p.link)}</span><span style="color:#fcd34d;">Missing DP</span></div>`)
+        .join("");
     }
 
     function renderGroups() {
@@ -315,7 +353,7 @@
         card.className = "group";
         const displayName = g.name || "WhatsApp Group";
         const initials = displayName.slice(0, 2).toUpperCase();
-        const dpImg = (g.dp && g.dp.startsWith("http"))
+        const dpImg = isValidDp(g.dp)
           ? `<img src="${escapeHtml(g.dp)}" alt="" onerror="this.remove();" />`
           : "";
 
@@ -343,7 +381,6 @@
       }
     }
 
-    // Real-time sync with whatsapp_groups
     groupsRef.on("value", (snapshot) => {
       const list = [];
       const keys = new Set();
@@ -362,6 +399,19 @@
       renderGroups();
     });
 
+    pendingRef.on("value", (snapshot) => {
+      const list = [];
+      if (snapshot.exists()) {
+        snapshot.forEach((child) => {
+          const val = child.val() || {};
+          if (val.link) list.push({ key: child.key, ...val });
+        });
+      }
+      list.sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
+      pendingGroups = list;
+      renderPending();
+    });
+
     clearInputBtn.addEventListener("click", () => { bulkLinksEl.value = ""; });
     searchInput.addEventListener("input", renderGroups);
     categoryFilter.addEventListener("change", renderGroups);
@@ -376,51 +426,128 @@
 
       isProcessing = true;
       addBtn.disabled = true;
+      retryMissingBtn.disabled = true;
+
       let added = 0;
+      let held = 0;
       let skipped = 0;
       const baseTs = Date.now();
 
-      for (let i = 0; i < items.length; i++) {
-        const { code, link, key } = items[i];
-        queueCount.textContent = String(items.length - i);
-        progressBar.style.width = `${Math.round(((i + 1) / items.length) * 100)}%`;
-        statusText.textContent = `چیک ہو رہا ہے ${i + 1} / ${items.length}...`;
+      for (let start = 0; start < items.length; start += BATCH_SIZE) {
+        const batch = items.slice(start, start + BATCH_SIZE);
+        log(`Batch ${Math.floor(start / BATCH_SIZE) + 1} (${batch.length} لنکس)`);
 
-        if (existingKeys.has(key)) {
-          skipped++;
-          log(`Duplicate skipped: ${link}`);
-          continue;
+        for (let j = 0; j < batch.length; j++) {
+          const i = start + j;
+          const { code, link, key } = batch[j];
+          const reservedTimestamp = baseTs + (i * 1000);
+
+          queueCount.textContent = String(items.length - i);
+          progressBar.style.width = `${Math.round(((i + 1) / items.length) * 100)}%`;
+          statusText.textContent = `چیک ہو رہا ہے ${i + 1} / ${items.length}...`;
+
+          if (existingKeys.has(key)) {
+            skipped++;
+            log(`Duplicate skipped: ${link}`);
+            continue;
+          }
+
+          const meta = await fetchMetaWithRetry(link, code, AUTO_RETRIES);
+          if (!meta.complete) {
+            held++;
+            await pendingRef.child(key).set({
+              key,
+              code,
+              link,
+              timestamp: reservedTimestamp,
+              updatedAt: Date.now()
+            });
+            log(`HELD (missing DP/name): ${link}`);
+            continue;
+          }
+
+          const category = detectCategory(meta.name);
+          await groupsRef.push({
+            key,
+            name: meta.name,
+            category,
+            link,
+            dp: meta.dp,
+            views: 0,
+            clicks: 0,
+            status: "active",
+            timestamp: reservedTimestamp
+          });
+          await pendingRef.child(key).remove().catch(() => {});
+
+          existingKeys.add(key);
+          added++;
+          log(`LIVE [${category}]: ${meta.name}`);
         }
 
-        const meta = await fetchMeta(link, code);
-        if (!meta.active && !skipDeadCheck.checked) {
-          skipped++;
-          log(`Inactive/skipped: ${link}`);
-          continue;
+        if (start + BATCH_SIZE < items.length) {
+          log(`وقفہ ${BATCH_DELAY_MS / 1000} سیکنڈ...`);
+          await sleep(BATCH_DELAY_MS);
         }
-
-        const category = detectCategory(meta.name);
-        await groupsRef.push({
-          key: key,
-          name: meta.name,
-          category: category,
-          link: link,
-          dp: meta.dp,
-          views: 0,
-          clicks: 0,
-          status: "active",
-          timestamp: baseTs + (i * 1000)
-        });
-
-        existingKeys.add(key);
-        added++;
-        log(`Added [${category}]: ${meta.name}`);
       }
 
       queueCount.textContent = "0";
-      statusText.textContent = `مکمل — شامل: ${added}، چھوڑے گئے: ${skipped}`;
+      statusText.textContent = `مکمل — لائیو: ${added}، روکے گئے: ${held}، ڈپلیکیٹ: ${skipped}`;
       isProcessing = false;
       addBtn.disabled = false;
+      renderPending();
+    });
+
+    retryMissingBtn.addEventListener("click", async () => {
+      if (isProcessing || !pendingGroups.length) return;
+      isProcessing = true;
+      addBtn.disabled = true;
+      retryMissingBtn.disabled = true;
+
+      const snapshot = [...pendingGroups];
+      let recovered = 0;
+
+      for (let start = 0; start < snapshot.length; start += BATCH_SIZE) {
+        const batch = snapshot.slice(start, start + BATCH_SIZE);
+        for (const item of batch) {
+          const match = item.link.match(/chat\.whatsapp\.com\/([A-Za-z0-9]{10,28})/i);
+          const code = item.code || (match ? match[1] : "");
+          const key = item.key || makeGroupKey(item.link);
+
+          if (existingKeys.has(key)) {
+            await pendingRef.child(key).remove().catch(() => {});
+            continue;
+          }
+
+          const meta = await fetchMetaWithRetry(item.link, code, AUTO_RETRIES);
+          if (meta.complete) {
+            const category = detectCategory(meta.name);
+            await groupsRef.push({
+              key,
+              name: meta.name,
+              category,
+              link: item.link,
+              dp: meta.dp,
+              views: 0,
+              clicks: 0,
+              status: "active",
+              timestamp: Number(item.timestamp || Date.now())
+            });
+            await pendingRef.child(key).remove().catch(() => {});
+            existingKeys.add(key);
+            recovered++;
+            log(`RECOVERED -> LIVE: ${meta.name}`);
+          } else {
+            log(`STILL MISSING DP: ${item.link}`);
+          }
+        }
+        if (start + BATCH_SIZE < snapshot.length) await sleep(BATCH_DELAY_MS);
+      }
+
+      statusText.textContent = `Retry مکمل — لائیو ہوئے: ${recovered}`;
+      isProcessing = false;
+      addBtn.disabled = false;
+      renderPending();
     });
   </script>
 </body>
