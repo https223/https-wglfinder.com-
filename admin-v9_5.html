@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WGLFinder Admin Panel — Firebase Bulk Manager</title>
+  <style>
+    :root {
+      --bg: #0b1016;
+      --card: #121a24;
+      --card-2: #182230;
+      --text: #eef3f8;
+      --muted: #93a4b8;
+      --accent: #25d366;
+      --accent-2: #008055;
+      --warn: #f59e0b;
+      --gold: #fbbf24;
+      --danger: #ef4444;
+      --border: #263445;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 16px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .top {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center; margin-bottom: 16px;
+    }
+    .top h1 { margin: 0; font-size: 20px; }
+    .top p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      background: var(--card); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 999px; font-size: 13px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 16px;
+    }
+    textarea, input, select {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 14px; outline: none;
+    }
+    textarea { min-height: 135px; resize: vertical; line-height: 1.5; direction: ltr; text-align: left; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    button { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-add { background: var(--accent); color: #062111; }
+    .btn-warn { background: var(--warn); color: #1b1203; }
+    .btn-gold { background: var(--gold); color: #1f1602; }
+    .btn-gold-outline {
+      background: rgba(251, 191, 36, 0.14); color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.4); padding: 7px 11px; font-size: 12px;
+    }
+    .btn-auto-start { background: #22c55e; color: #05210f; padding: 8px 14px; font-size: 13px; }
+    .btn-auto-stop { background: #ef4444; color: #fff; padding: 8px 14px; font-size: 13px; }
+    .btn-add:disabled, .btn-warn:disabled, .btn-gold:disabled, .btn-auto-start:disabled, .btn-auto-stop:disabled {
+      opacity: 0.55; cursor: not-allowed;
+    }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-del {
+      background: rgba(239, 68, 68, 0.16); color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35); padding: 7px 11px; font-size: 12px;
+    }
+    .progress-box { margin-top: 12px; font-size: 13px; color: var(--muted); }
+    .bar { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar > i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 0.25s; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .toolbar input { flex: 1 1 240px; }
+    .toolbar select { width: auto; min-width: 190px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+    .group {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; display: flex; gap: 12px; align-items: flex-start;
+    }
+    .dp {
+      width: 54px; height: 54px; border-radius: 50%; background: var(--accent-2);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; color: #fff; overflow: hidden; position: relative;
+    }
+    .dp img { width: 100%; height: 100%; object-fit: cover; position: relative; z-index: 2; }
+    .meta { flex: 1; min-width: 0; }
+    .name { font-weight: 700; font-size: 15px; word-break: break-word; }
+    .cat {
+      display: inline-block; margin-top: 4px; font-size: 11px;
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(37, 211, 102, 0.14); color: #86efac;
+    }
+    .metrics { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .link {
+      margin-top: 6px; font-size: 12px; color: var(--muted);
+      direction: ltr; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+    .actions a { color: #6ee7b7; font-size: 12px; text-decoration: none; margin-left: 4px; }
+    .log {
+      margin-top: 10px; max-height: 170px; overflow: auto;
+      font-family: ui-monospace, monospace; font-size: 12px;
+      color: var(--muted); background: #090d12; padding: 10px; border-radius: 10px;
+      direction: ltr; text-align: left;
+    }
+    .pending-row {
+      display: flex; justify-content: space-between; gap: 10px; align-items: center;
+      padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px;
+      direction: ltr; text-align: left;
+    }
+    .pending-row:last-child { border-bottom: 0; }
+    .featured-add-bar {
+      display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .featured-add-bar input {
+      flex: 1 1 260px; direction: ltr; text-align: left;
+    }
+    .stale-box {
+      margin-top: 12px;
+      background: #090d12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stale-box textarea {
+      min-height: 110px;
+      font-size: 12px;
+      background: #0d131a;
+    }
+    .stale-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pending-head {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 10px;
+    }
+    .auto-status {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--card-2); color: var(--muted);
+    }
+    .auto-status.on {
+      border-color: rgba(34, 197, 94, 0.5); color: #86efac; background: rgba(34, 197, 94, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>WGLFinder ایڈمن پینل</h1>
+        <p>10-سورس فال بیک + 10 کے بیچ + نزولی ترتیب + ٹاپ گروپس + 10 منٹ آف لائن Cron کنٹرول</p>
+      </div>
+      <div class="stats">
+        <div class="pill">ٹاپ گروپس: <strong id="featuredCount">0</strong></div>
+        <div class="pill">کل لائیو گروپس: <strong id="totalCount">0</strong></div>
+        <div class="pill">Missing DP (روکے گئے): <strong id="pendingCount">0</strong></div>
+        <div class="pill">باقی قطار: <strong id="queueCount">0</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;font-size:17px;">ٹاپ گروپس (سب سے اوپر نظر آئیں گے)</h2>
+          <p style="margin:3px 0 0;font-size:12px;color:var(--muted);">
+            یہاں سے نیا لنک شامل کریں یا نیچے موجود کسی بھی گروپ پر <b>"ٹاپ پر رکھیں"</b> دبائیں۔
+          </p>
+        </div>
+      </div>
+
+      <div class="featured-add-bar">
+        <input id="featuredLinkInput" type="url" placeholder="https://chat.whatsapp.com/ABC..." />
+        <button id="addFeaturedBtn" class="btn-gold" type="button">ٹاپ میں شامل کریں</button>
+      </div>
+
+      <div id="featuredGrid" class="grid">
+        <p style="color:var(--muted);font-size:13px;margin:0;">ابھی کوئی ٹاپ گروپ نہیں ہے۔</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <label for="bulkLinks" style="display:block;font-weight:600;margin-bottom:8px;">
+        واٹس ایپ گروپ لنکس پیسٹ کریں (جو مکمل ہوں گے فوراً لائیو، باقی پینڈنگ میں جائیں گے)
+      </label>
+      <textarea id="bulkLinks" placeholder="https://chat.whatsapp.com/ABC...&#10;https://chat.whatsapp.com/XYZ..."></textarea>
+
+      <div class="row">
+        <button id="addBtn" class="btn-add" type="button">شامل اور سنک کریں</button>
+        <button id="retryMissingBtn" class="btn-warn" type="button" disabled>Retry Missing DP</button>
+        <button id="clearInputBtn" class="btn-ghost" type="button">باکس صاف کریں</button>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);">
+          <input type="checkbox" id="autoRetry5MinCheck" style="width:auto;" />
+          Auto-Retry ہر 5 منٹ بعد (صرف پیج کھلا ہونے پر، 10 لنکس)
+        </label>
+      </div>
+
+      <div class="progress-box">
+        <div id="statusText">تیار ہے</div>
+        <div class="bar"><i id="progressBar"></i></div>
+      </div>
+      <div id="logBox" class="log">Waiting for links...</div>
+    </div>
+
+    <div class="card">
+      <div class="pending-head">
+        <div>
+          <h2 style="margin:0;font-size:16px;">روکے گئے / Missing DP گروپس (لائیو نہیں کیے گئے)</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="automationStatusBadge" class="auto-status">آف لائن اٹومیشن: بند</span>
+          <button id="toggleAutomationBtn" class="btn-auto-start" type="button">سٹارٹ اٹومیشن</button>
+        </div>
+      </div>
+      <div id="pendingBox" style="color:var(--muted);font-size:13px;">کوئی گروپ پینڈنگ نہیں۔</div>
+
+      <div class="stale-box">
+        <div class="stale-meta">
+          <span><strong>لائیو گروپس کے لنکس</strong> (24 گھنٹے پرانے یا تمام پہلے سے ایڈ شدہ گروپس)</span>
+          <span>تعداد: <strong id="stale24Count">0</strong></span>
+        </div>
+        <textarea id="stale24LinksBox" readonly placeholder="گروپ لنکس یہاں آئیں گے..."></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button id="fetchStale24Btn" class="btn-ghost" type="button">24h لنکس فیچ کریں</button>
+          <button id="fetchAllLiveBtn" class="btn-gold-outline" type="button">تمام لائیو لنکس فیچ کریں</button>
+          <button id="copyStale24Btn" class="btn-add" type="button">کاپی کریں</button>
+          <button id="sendStale24ToInputBtn" class="btn-warn" type="button">اوپر باکس میں بھیجیں</button>
+          <button id="clearStale24Btn" class="btn-ghost" type="button">باکس صاف کریں</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="نام، کیٹگری یا لنک سے تلاش کریں..." />
+        <select id="categoryFilter">
+          <option value="ALL">تمام کیٹگریز</option>
+        </select>
+      </div>
+      <div id="groupsGrid" class="grid"></div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHZqXvXDmHzNYTJTqHFXGncp22hs9bKy8",
+      authDomain: "addearn-8e4b6.firebaseapp.com",
+      databaseURL: "https://addearn-8e4b6-default-rtdb.firebaseio.com",
+      projectId: "addearn-8e4b6",
+      storageBucket: "addearn-8e4b6.firebasestorage.app",
+      messagingSenderId: "156218824451",
+      appId: "1:156218824451:web:3fd1b0b0de401b8fa6bb36",
+      measurementId: "G-3H6V6DXWWW"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const groupsRef = db.ref("whatsapp_groups");
+    const pendingRef = db.ref("whatsapp_groups_pending");
+    const featuredRef = db.ref("whatsapp_groups_featured");
+    const automationEnabledRef = db.ref("automation_config/pending_cron_enabled");
+
+    const PROVIDER_TEMPLATES = [
+      { name: "Worker", url: "https://whattsapgrouplinks.mf3767189.workers.dev/?url={url}", type: "json" },
+      { name: "Microlink", url: "https://api.microlink.io/?url={url}", type: "json" },
+      { name: "JSONLink", url: "https://jsonlink.io/api/extract?url={url}", type: "json" },
+      { name: "CodeTabs", url: "https://api.codetabs.com/v1/proxy?quest={url}", type: "html_raw" },
+      { name: "AllOrigins", url: "https://api.allorigins.win/get?url={url}", type: "html_wrap" }
+    ];
+
+    const BATCH_SIZE = 10;
+    const BATCH_DELAY_MS = 3000;
+    const AUTO_RETRIES = 0;
+    const AUTO_RETRY_INTERVAL_MS = 5 * 60 * 1000;
+    const AUTO_RETRY_MAX_ITEMS = 10;
+    const DUPLICATE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const STALE_24H_MS = 24 * 60 * 60 * 1000;
+    const FETCH_TIMEOUT_MS = 4500;
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function normalizeLink(rawLink) {
+      if (!rawLink) return "";
+      return rawLink.split("?")[0].trim().toLowerCase();
+    }
+
+    function makeGroupKey(rawLink) {
+      return btoa(unescape(encodeURIComponent(normalizeLink(rawLink)))).replace(/[.#$\[\]]/g, "_");
+    }
+
+    function decodeHtmlEntities(str) {
+      if (!str) return "";
+      const txt = document.createElement("textarea");
+      txt.innerHTML = String(str);
+      return txt.value;
+    }
+
+    function cleanGroupName(rawName) {
+      return decodeHtmlEntities(String(rawName || ""))
+        .replace(/\s*-\s*WhatsApp Group Invite/i, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    const CATEGORY_RULES = [
+      ["Dating & Chat", ["girl", "girls", "dating", "date", "single", "crush", "romance", "flirt", "ladies", "women", "adult", "18+", "hot", "sexy"]],
+      ["Friendship", ["friend", "friends", "friendship", "chat", "chatting", "dosti", "yaar", "hangout", "social", "mingle"]],
+      ["Crypto", ["crypto", "binance", "usdt", "bitcoin", "btc", "trading", "forex", "airdrop", "earn", "earning"]],
+      ["Tech", ["tech", "ai", "coding", "python", "html", "programming", "software", "android", "apk", "app", "web"]],
+      ["Study", ["study", "education", "exam", "notes", "pdf", "student", "university", "college", "school", "course", "upsc", "css"]],
+      ["Islamic", ["islamic", "islam", "quran", "hadith", "naat", "bayan", "deen", "allah", "ramadan", "namaz"]],
+      ["Gaming", ["game", "gaming", "pubg", "free fire", "bgmi", "cod", "ludo", "minecraft", "esports"]],
+      ["Jobs", ["job", "jobs", "hiring", "vacancy", "career", "work", "freelance", "rozgar", "remote"]],
+      ["Videos", ["video", "videos", "reels", "movie", "movies", "funny", "memes", "status", "shayari", "music", "song"]],
+      ["Sports", ["sport", "sports", "cricket", "ipl", "football", "fifa", "match"]]
+    ];
+
+    function detectCategory(name) {
+      const lower = (name || "").toLowerCase();
+      for (const [cat, words] of CATEGORY_RULES) {
+        if (words.some(w => lower.includes(w))) return cat;
+      }
+      return "Other";
+    }
+
+    const bulkLinksEl = document.getElementById("bulkLinks");
+    const addBtn = document.getElementById("addBtn");
+    const retryMissingBtn = document.getElementById("retryMissingBtn");
+    const clearInputBtn = document.getElementById("clearInputBtn");
+    const autoRetry5MinCheck = document.getElementById("autoRetry5MinCheck");
+    const toggleAutomationBtn = document.getElementById("toggleAutomationBtn");
+    const automationStatusBadge = document.getElementById("automationStatusBadge");
+    const featuredLinkInput = document.getElementById("featuredLinkInput");
+    const addFeaturedBtn = document.getElementById("addFeaturedBtn");
+    const featuredGrid = document.getElementById("featuredGrid");
+    const featuredCount = document.getElementById("featuredCount");
+    const statusText = document.getElementById("statusText");
+    const progressBar = document.getElementById("progressBar");
+    const logBox = document.getElementById("logBox");
+    const totalCount = document.getElementById("totalCount");
+    const pendingCount = document.getElementById("pendingCount");
+    const queueCount = document.getElementById("queueCount");
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const groupsGrid = document.getElementById("groupsGrid");
+    const pendingBox = document.getElementById("pendingBox");
+    const stale24Count = document.getElementById("stale24Count");
+    const stale24LinksBox = document.getElementById("stale24LinksBox");
+    const fetchStale24Btn = document.getElementById("fetchStale24Btn");
+    const fetchAllLiveBtn = document.getElementById("fetchAllLiveBtn");
+    const copyStale24Btn = document.getElementById("copyStale24Btn");
+    const sendStale24ToInputBtn = document.getElementById("sendStale24ToInputBtn");
+    const clearStale24Btn = document.getElementById("clearStale24Btn");
+
+    let allGroups = [];
+    let pendingGroups = [];
+    let existingKeys = new Set();
+    let existingGroupsByKey = new Map();
+    let isProcessing = false;
+    let automationEnabled = false;
+
+    [...CATEGORY_RULES.map(c => c[0]), "Other"].forEach(cat => {
+      const opt = document.createElement("option");
+      opt.value = cat;
+      opt.textContent = cat;
+      categoryFilter.appendChild(opt);
+    });
+
+    function log(msg) {
+      const time = new Date().toLocaleTimeString();
+      logBox.textContent = `[${time}] ${msg}\n` + logBox.textContent.slice(0, 9000);
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function renderAutomationUI() {
+      if (automationEnabled) {
+        toggleAutomationBtn.textContent = "سٹاپ اٹومیشن";
+        toggleAutomationBtn.className = "btn-auto-stop";
+        automationStatusBadge.textContent = "آف لائن اٹومیشن: آن (ہر 10 منٹ)";
+        automationStatusBadge.className = "auto-status on";
+      } else {
+        toggleAutomationBtn.textContent = "سٹارٹ اٹومیشن";
+        toggleAutomationBtn.className = "btn-auto-start";
+        automationStatusBadge.textContent = "آف لائن اٹومیشن: بند";
+        automationStatusBadge.className = "auto-status";
+      }
+    }
+
+    automationEnabledRef.on("value", (snapshot) => {
+      automationEnabled = Boolean(snapshot.val());
+      renderAutomationUI();
+    });
+
+    toggleAutomationBtn.addEventListener("click", async () => {
+      const nextState = !automationEnabled;
+      toggleAutomationBtn.disabled = true;
+      try {
+        await automationEnabledRef.set(nextState);
+        await db.ref("automation_config/updated_at").set(Date.now());
+        log(`Offline automation ${nextState ? "ENABLED" : "DISABLED"} in Firebase`);
+      } catch (e) {
+        alert("اٹومیشن اسٹیٹس سیو نہیں ہو سکا: " + e.message);
+      } finally {
+        toggleAutomationBtn.disabled = false;
+      }
+    });
+
+    function extractLinks(text) {
+      const matches = text.match(/https?:\/\/chat\.whatsapp\.com\/([A-Za-z0-9]{10,28})/gi) || [];
+      const seen = new Set();
+      const out = [];
+      for (const raw of matches) {
+        const m = raw.match(/chat\.whatsapp\.com\/([A-Za-z0-9]{10,28})/i);
+        if (!m) continue;
+        const code = m[1];
+        const link = `https://chat.whatsapp.com/${code}`;
+        const key = makeGroupKey(link);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ code, link, key });
+      }
+      return out;
+    }
+
+    function isValidDp(url) {
+      return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+    }
+
+    function isValidName(name, code) {
+      const clean = cleanGroupName(name);
+      if (!clean) return false;
+      if (clean === `Group ${code.slice(0, 8)}`) return false;
+      if (/whatsapp group invite$/i.test(clean)) return false;
+      return true;
+    }
+
+    function parseOgFromHtml(html) {
+      if (!html) return { name: "", dp: "" };
+      const titleMatch =
+        html.match(/property=["']og:title["'][^>]*content=["']([^"']+)["']/i) ||
+        html.match(/content=["']([^"']+)["'][^>]*property=["']og:title["']/i) ||
+        html.match(/<title[^>]*>([^<]+)<\/title>/i);
+      const imgMatch =
+        html.match(/property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
+        html.match(/content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
+      return {
+        name: titleMatch ? cleanGroupName(titleMatch[1]) : "",
+        dp: imgMatch ? decodeHtmlEntities(imgMatch[1]).trim() : ""
+      };
+    }
+
+    function extractMetaFromPayload(payload) {
+      const p = (payload && typeof payload.data === "object") ? payload.data : payload;
+      const name = cleanGroupName(p?.name || p?.group_name || p?.title || payload?.title || "");
+      const dp = decodeHtmlEntities(String(
+        p?.dp || p?.image?.url || p?.image || p?.logo?.url || p?.avatar || payload?.images?.[0] || ""
+      )).trim();
+      return { name, dp };
+    }
+
+    async function fetchWithTimeout(endpoint, timeoutMs = FETCH_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(endpoint, { cache: "no-store", signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchMetaOnce(link, code) {
+      let bestName = "";
+      let bestDp = "";
+
+      for (const provider of PROVIDER_TEMPLATES) {
+        const endpoint = provider.url.replace("{url}", encodeURIComponent(link));
+        try {
+          const res = await fetchWithTimeout(endpoint);
+          if (!res.ok) {
+            log(`${provider.name} HTTP ${res.status} (${code})`);
+            continue;
+          }
+
+          let name = "";
+          let dp = "";
+
+          if (provider.type === "html_raw") {
+            const html = await res.text();
+            ({ name, dp } = parseOgFromHtml(html));
+          } else if (provider.type === "html_wrap") {
+            const json = await res.json();
+            ({ name, dp } = parseOgFromHtml(json.contents || ""));
+          } else {
+            const json = await res.json();
+            ({ name, dp } = extractMetaFromPayload(json));
+          }
+
+          name = cleanGroupName(name);
+          if (isValidName(name, code) && !bestName) bestName = name;
+          if (isValidDp(dp) && !bestDp) bestDp = dp;
+
+          if (isValidName(bestName, code) && isValidDp(bestDp)) {
+            log(`${provider.name} HIT -> ${bestName}`);
+            return { complete: true, name: bestName, dp: bestDp };
+          }
+        } catch (e) {
+          const reason = e && e.name === "AbortError" ? "timeout" : e.message;
+          log(`${provider.name} error (${code}): ${reason}`);
+        }
+      }
+
+      return { complete: false, name: bestName, dp: bestDp };
+    }
+
+    async function fetchMetaWithRetry(link, code, retries = AUTO_RETRIES) {
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        const meta = await fetchMetaOnce(link, code);
+        if (meta.complete) return meta;
+        if (attempt < retries) await sleep(1500);
+      }
+      return { complete: false };
+    }
+
+    async function setFeaturedStatus(group, makeFeatured) {
+      const now = Date.now();
+      const key = group.key || makeGroupKey(group.link);
+      const cleanName = cleanGroupName(group.name) || "WhatsApp Group";
+      const updates = {
+        featured: Boolean(makeFeatured),
+        featuredAt: makeFeatured ? now : null
+      };
+      if (group.fbId) {
+        await db.ref(`whatsapp_groups/${group.fbId}`).update(updates);
+      }
+      if (makeFeatured) {
+        await featuredRef.child(key).set({
+          key,
+          fbId: group.fbId || "",
+          name: cleanName,
+          category: group.category || "Other",
+          link: group.link,
+          dp: group.dp || "",
+          featured: true,
+          featuredAt: now
+        });
+        log(`TOP -> ${cleanName}`);
+      } else {
+        await featuredRef.child(key).remove().catch(() => {});
+        log(`REMOVED FROM TOP -> ${cleanName}`);
+      }
+    }
+
+    function renderFeatured() {
+      const featuredList = allGroups
+        .filter(g => Boolean(g.featured))
+        .sort((a, b) => Number(b.featuredAt || b.timestamp || 0) - Number(a.featuredAt || a.timestamp || 0));
+
+      featuredCount.textContent = String(featuredList.length);
+      featuredGrid.innerHTML = "";
+
+      if (!featuredList.length) {
+        featuredGrid.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:0;">ابھی کوئی ٹاپ گروپ نہیں ہے۔</p>`;
+        return;
+      }
+
+      for (const g of featuredList) {
+        const card = document.createElement("div");
+        card.className = "group";
+        const displayName = cleanGroupName(g.name) || "WhatsApp Group";
+        const initials = displayName.slice(0, 2).toUpperCase();
+        const dpImg = isValidDp(g.dp)
+          ? `<img src="${escapeHtml(g.dp)}" alt="" onerror="this.remove();" />`
+          : "";
+
+        card.innerHTML = `
+          <div class="dp">${dpImg}<span>${escapeHtml(initials)}</span></div>
+          <div class="meta">
+            <div class="name">${escapeHtml(displayName)}</div>
+            <span class="cat">${escapeHtml(g.category || "Other")}</span>
+            <div class="link">${escapeHtml(g.link || "")}</div>
+            <div class="actions">
+              <a href="${escapeHtml(g.link || "#")}" target="_blank" rel="noopener">کھولیں</a>
+              <button class="btn-gold-outline btn-bump" type="button">↑ سب سے اوپر</button>
+              <button class="btn-del btn-unfeature" type="button">ہٹائیں</button>
+            </div>
+          </div>
+        `;
+
+        card.querySelector(".btn-bump").addEventListener("click", async () => {
+          await setFeaturedStatus(g, true);
+        });
+        card.querySelector(".btn-unfeature").addEventListener("click", async () => {
+          await setFeaturedStatus(g, false);
+        });
+
+        featuredGrid.appendChild(card);
+      }
+    }
+
+    function renderPending() {
+      pendingCount.textContent = String(pendingGroups.length);
+      retryMissingBtn.disabled = isProcessing || pendingGroups.length === 0;
+      if (!pendingGroups.length) {
+        pendingBox.innerHTML = `<div style="color:var(--muted);font-size:13px;">کوئی گروپ پینڈنگ نہیں۔</div>`;
+        return;
+      }
+      pendingBox.innerHTML = pendingGroups
+        .map(p => `
+          <div class="pending-row">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.link)}</span>
+            <span style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn-gold-outline btn-force-live" data-key="${escapeHtml(p.key)}" type="button">فورس لائیو</button>
+              <button class="btn-del btn-del-pending" data-key="${escapeHtml(p.key)}" type="button">ہٹائیں</button>
+            </span>
+          </div>
+        `)
+        .join("");
+
+      pendingBox.querySelectorAll(".btn-force-live").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const key = btn.getAttribute("data-key");
+          const item = pendingGroups.find(x => x.key === key);
+          if (!item) return;
+          const fallbackName = cleanGroupName(item.name) || "WhatsApp Group";
+          await groupsRef.push({
+            key: item.key,
+            name: fallbackName,
+            category: detectCategory(fallbackName),
+            link: item.link,
+            dp: item.dp || "",
+            views: 0,
+            clicks: 0,
+            status: "active",
+            featured: false,
+            source: "admin_force",
+            timestamp: Number(item.timestamp || Date.now())
+          });
+          await pendingRef.child(item.key).remove().catch(() => {});
+          log(`FORCE LIVE: ${item.link}`);
+        });
+      });
+
+      pendingBox.querySelectorAll(".btn-del-pending").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const key = btn.getAttribute("data-key");
+          await pendingRef.child(key).remove().catch(() => {});
+          log(`Removed pending: ${key}`);
+        });
+      });
+    }
+
+    function renderGroups() {
+      const q = searchInput.value.trim().toLowerCase();
+      const cat = categoryFilter.value;
+
+      const filtered = allGroups.filter(g => {
+        const matchCat = cat === "ALL" || (g.category || "Other") === cat;
+        const cleanName = cleanGroupName(g.name).toLowerCase();
+        const matchQ = !q ||
+          cleanName.includes(q) ||
+          (g.category || "").toLowerCase().includes(q) ||
+          (g.link || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      filtered.sort((a, b) => {
+        if (Boolean(b.featured) !== Boolean(a.featured)) {
+          return b.featured ? 1 : -1;
+        }
+        if (b.featured && a.featured) {
+          return Number(b.featuredAt || 0) - Number(a.featuredAt || 0);
+        }
+        return Number(b.timestamp || 0) - Number(a.timestamp || 0);
+      });
+
+      totalCount.textContent = String(allGroups.length);
+      groupsGrid.innerHTML = "";
+
+      if (!filtered.length) {
+        groupsGrid.innerHTML = `<p style="color:var(--muted);">کوئی گروپ نہیں ملا۔</p>`;
+        return;
+      }
+
+      for (const g of filtered) {
+        const card = document.createElement("div");
+        card.className = "group";
+        const displayName = cleanGroupName(g.name) || "WhatsApp Group";
+        const initials = displayName.slice(0, 2).toUpperCase();
+        const dpImg = isValidDp(g.dp)
+          ? `<img src="${escapeHtml(g.dp)}" alt="" onerror="this.remove();" />`
+          : "";
+
+        card.innerHTML = `
+          <div class="dp">${dpImg}<span>${escapeHtml(initials)}</span></div>
+          <div class="meta">
+            <div class="name">${escapeHtml(displayName)}</div>
+            <span class="cat">${escapeHtml(g.category || "Other")}</span>
+            <div class="metrics">👁 ${Number(g.views || 0)} &nbsp;|&nbsp; 🖱 ${Number(g.clicks || 0)}</div>
+            <div class="link">${escapeHtml(g.link || "")}</div>
+            <div class="actions">
+              <a href="${escapeHtml(g.link || "#")}" target="_blank" rel="noopener">کھولیں</a>
+              <button class="btn-gold-outline btn-toggle-feat" type="button">
+                ${g.featured ? "ٹاپ سے ہٹائیں" : "ٹاپ پر رکھیں"}
+              </button>
+              <button class="btn-del" data-id="${escapeHtml(g.fbId)}">ڈیلیٹ</button>
+            </div>
+          </div>
+        `;
+
+        card.querySelector(".btn-toggle-feat").addEventListener("click", async () => {
+          await setFeaturedStatus(g, !g.featured);
+        });
+
+        card.querySelector(".btn-del").addEventListener("click", async () => {
+          if (!confirm(`کیا آپ "${displayName}" کو ڈیلیٹ کرنا چاہتے ہیں؟`)) return;
+          const key = g.key || makeGroupKey(g.link);
+          await db.ref(`whatsapp_groups/${g.fbId}`).remove();
+          await featuredRef.child(key).remove().catch(() => {});
+          log(`Deleted: ${displayName}`);
+        });
+
+        groupsGrid.appendChild(card);
+      }
+    }
+
+    groupsRef.on("value", (snapshot) => {
+      const list = [];
+      const keys = new Set();
+      if (snapshot.exists()) {
+        snapshot.forEach((child) => {
+          const val = child.val() || {};
+          if (!val.link) return;
+          const k = val.key || makeGroupKey(val.link);
+          keys.add(k);
+          list.push({ fbId: child.key, key: k, ...val, name: cleanGroupName(val.name) });
+        });
+      }
+      list.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+      const map = new Map();
+      for (const g of list) {
+        const prev = map.get(g.key);
+        if (!prev || Number(g.timestamp || 0) >= Number(prev.timestamp || 0)) {
+          map.set(g.key, g);
+        }
+      }
+      allGroups = list;
+      existingKeys = keys;
+      existingGroupsByKey = map;
+      updateStale24Count();
+      renderFeatured();
+      renderGroups();
+    });
+
+    pendingRef.on("value", (snapshot) => {
+      const list = [];
+      if (snapshot.exists()) {
+        snapshot.forEach((child) => {
+          const val = child.val() || {};
+          if (val.link) list.push({ key: child.key, ...val });
+        });
+      }
+      list.sort((a, b) => Number(a.lastCheckedAt || a.timestamp || 0) - Number(b.lastCheckedAt || b.timestamp || 0));
+      pendingGroups = list;
+      renderPending();
+    });
+
+    clearInputBtn.addEventListener("click", () => { bulkLinksEl.value = ""; });
+    searchInput.addEventListener("input", renderGroups);
+    categoryFilter.addEventListener("change", renderGroups);
+
+    addFeaturedBtn.addEventListener("click", async () => {
+      const items = extractLinks(featuredLinkInput.value);
+      if (!items.length) {
+        alert("کوئی درست واٹس ایپ گروپ لنک درج کریں۔");
+        return;
+      }
+
+      const { code, link, key } = items[0];
+      const existing = allGroups.find(g => (g.key || makeGroupKey(g.link)) === key);
+      if (existing) {
+        await setFeaturedStatus(existing, true);
+        featuredLinkInput.value = "";
+        statusText.textContent = `موجودہ گروپ ٹاپ پر رکھ دیا گیا: ${existing.name}`;
+        return;
+      }
+
+      addFeaturedBtn.disabled = true;
+      statusText.textContent = "گروپ کا ڈیٹا فیچ ہو رہا ہے...";
+      const meta = await fetchMetaWithRetry(link, code, AUTO_RETRIES);
+      addFeaturedBtn.disabled = false;
+
+      if (!meta.complete) {
+        alert("اس لنک کا نام یا DP مکمل نہیں ملا، اس لیے لائیو نہیں کیا گیا۔");
+        statusText.textContent = "گروپ کا ڈیٹا ادھورا تھا۔";
+        return;
+      }
+
+      const cleanName = cleanGroupName(meta.name);
+      const now = Date.now();
+      const category = detectCategory(cleanName);
+      const newRef = await groupsRef.push({
+        key,
+        name: cleanName,
+        category,
+        link,
+        dp: meta.dp,
+        views: 0,
+        clicks: 0,
+        status: "active",
+        featured: true,
+        featuredAt: now,
+        timestamp: now
+      });
+
+      await featuredRef.child(key).set({
+        key,
+        fbId: newRef.key,
+        name: cleanName,
+        category,
+        link,
+        dp: meta.dp,
+        featured: true,
+        featuredAt: now
+      });
+
+      featuredLinkInput.value = "";
+      statusText.textContent = `ٹاپ گروپ شامل ہو گیا: ${cleanName}`;
+      log(`TOP ADDED -> ${cleanName}`);
+    });
+
+    addBtn.addEventListener("click", async () => {
+      if (isProcessing) return;
+      const items = extractLinks(bulkLinksEl.value);
+      if (!items.length) {
+        alert("کوئی درست واٹس ایپ گروپ لنک نہیں ملا۔");
+        return;
+      }
+
+      isProcessing = true;
+      addBtn.disabled = true;
+      retryMissingBtn.disabled = true;
+
+      let added = 0;
+      let held = 0;
+      let skipped = 0;
+      const baseTs = Date.now();
+      const totalItems = items.length;
+
+      for (let start = 0; start < items.length; start += BATCH_SIZE) {
+        const batch = items.slice(start, start + BATCH_SIZE);
+        log(`Batch ${Math.floor(start / BATCH_SIZE) + 1} (${batch.length} لنکس)`);
+
+        for (let j = 0; j < batch.length; j++) {
+          const i = start + j;
+          const { code, link, key } = batch[j];
+          const reservedTimestamp = baseTs - ((totalItems - i) * 1000);
+
+          queueCount.textContent = String(items.length - i);
+          progressBar.style.width = `${Math.round(((i + 1) / items.length) * 100)}%`;
+          statusText.textContent = `چیک ہو رہا ہے ${i + 1} / ${items.length}...`;
+
+          const existingRec = existingGroupsByKey.get(key);
+          const ageMs = existingRec ? (Date.now() - Number(existingRec.timestamp || 0)) : Infinity;
+          const isExpiredCooldown = Boolean(existingRec && ageMs >= DUPLICATE_COOLDOWN_MS);
+
+          if (existingKeys.has(key) && !isExpiredCooldown) {
+            skipped++;
+            log(`Duplicate skipped (<6h): ${link}`);
+            continue;
+          }
+
+          const meta = await fetchMetaWithRetry(link, code, AUTO_RETRIES);
+          if (!meta.complete) {
+            held++;
+            await pendingRef.child(key).set({
+              key,
+              code,
+              link,
+              timestamp: reservedTimestamp,
+              lastCheckedAt: 0,
+              attempts: 0,
+              updatedAt: Date.now()
+            });
+            log(`HELD (missing DP/name): ${link}`);
+            continue;
+          }
+
+          const cleanName = cleanGroupName(meta.name);
+          const category = detectCategory(cleanName);
+          const existingRecLive = existingGroupsByKey.get(key);
+          const ageMsLive = existingRecLive ? (Date.now() - Number(existingRecLive.timestamp || 0)) : Infinity;
+          const isExpiredCooldownLive = Boolean(existingRecLive && existingRecLive.fbId && ageMsLive >= DUPLICATE_COOLDOWN_MS);
+
+          if (isExpiredCooldownLive) {
+            await db.ref(`whatsapp_groups/${existingRecLive.fbId}`).update({
+              name: cleanName,
+              category,
+              link,
+              dp: meta.dp,
+              status: "active",
+              timestamp: reservedTimestamp
+            });
+            log(`REFRESHED (>6h -> TOP): ${cleanName}`);
+          } else {
+            await groupsRef.push({
+              key,
+              name: cleanName,
+              category,
+              link,
+              dp: meta.dp,
+              views: 0,
+              clicks: 0,
+              status: "active",
+              featured: false,
+              timestamp: reservedTimestamp
+            });
+            log(`LIVE [${category}]: ${cleanName}`);
+          }
+          await pendingRef.child(key).remove().catch(() => {});
+
+          existingKeys.add(key);
+          added++;
+        }
+
+        if (start + BATCH_SIZE < items.length) {
+          log(`وقفہ ${BATCH_DELAY_MS / 1000} سیکنڈ...`);
+          await sleep(BATCH_DELAY_MS);
+        }
+      }
+
+      queueCount.textContent = "0";
+      statusText.textContent = `مکمل — لائیو: ${added}، روکے گئے: ${held}، ڈپلیکیٹ: ${skipped}`;
+      isProcessing = false;
+      addBtn.disabled = false;
+      renderPending();
+    });
+
+    async function runPendingRetry(limit = null) {
+      if (isProcessing || !pendingGroups.length) return;
+      isProcessing = true;
+      addBtn.disabled = true;
+      retryMissingBtn.disabled = true;
+
+      const snapshot = limit ? pendingGroups.slice(0, limit) : [...pendingGroups];
+      let recovered = 0;
+
+      for (let start = 0; start < snapshot.length; start += BATCH_SIZE) {
+        const batch = snapshot.slice(start, start + BATCH_SIZE);
+        for (const item of batch) {
+          const match = item.link.match(/chat\.whatsapp\.com\/([A-Za-z0-9]{10,28})/i);
+          const code = item.code || (match ? match[1] : "");
+          const key = item.key || makeGroupKey(item.link);
+
+          if (existingKeys.has(key)) {
+            await pendingRef.child(key).remove().catch(() => {});
+            continue;
+          }
+
+          const meta = await fetchMetaWithRetry(item.link, code, AUTO_RETRIES);
+          if (meta.complete) {
+            const cleanName = cleanGroupName(meta.name);
+            const category = detectCategory(cleanName);
+            await groupsRef.push({
+              key,
+              name: cleanName,
+              category,
+              link: item.link,
+              dp: meta.dp,
+              views: 0,
+              clicks: 0,
+              status: "active",
+              featured: false,
+              timestamp: Number(item.timestamp || Date.now())
+            });
+            await pendingRef.child(key).remove().catch(() => {});
+            existingKeys.add(key);
+            recovered++;
+            log(`RECOVERED -> LIVE: ${cleanName}`);
+          } else {
+            await pendingRef.child(key).update({
+              lastCheckedAt: Date.now(),
+              attempts: Number(item.attempts || 0) + 1
+            }).catch(() => {});
+            log(`STILL MISSING DP: ${item.link}`);
+          }
+        }
+        if (start + BATCH_SIZE < snapshot.length) await sleep(BATCH_DELAY_MS);
+      }
+
+      statusText.textContent = `Retry مکمل — لائیو ہوئے: ${recovered}`;
+      isProcessing = false;
+      addBtn.disabled = false;
+      renderPending();
+    }
+
+    retryMissingBtn.addEventListener("click", () => runPendingRetry(null));
+
+    setInterval(() => {
+      if (!autoRetry5MinCheck.checked) return;
+      if (document.hidden || isProcessing || !pendingGroups.length) return;
+      log(`Auto-Retry (5 min): checking up to ${AUTO_RETRY_MAX_ITEMS} pending links...`);
+      runPendingRetry(AUTO_RETRY_MAX_ITEMS);
+    }, AUTO_RETRY_INTERVAL_MS);
+
+    function getAllUniqueLiveGroups() {
+      const seen = new Set();
+      const result = [];
+      for (const g of allGroups) {
+        if (!g.link) continue;
+        const key = g.key || makeGroupKey(g.link);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push(g);
+      }
+      return result;
+    }
+
+    function getStale24hGroups() {
+      const cutoff = Date.now() - STALE_24H_MS;
+      const seen = new Set();
+      const result = [];
+      for (const g of allGroups) {
+        if (!g.link) continue;
+        const ts = Number(g.timestamp || 0);
+        const isOld = ts > 0 && ts <= cutoff;
+        const isMissingTs = ts === 0;
+        if (isOld || isMissingTs) {
+          const key = g.key || makeGroupKey(g.link);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          result.push(g);
+        }
+      }
+      return result;
+    }
+
+    function updateStale24Count() {
+      stale24Count.textContent = String(getStale24hGroups().length);
+    }
+
+    fetchStale24Btn.addEventListener("click", () => {
+      const stale = getStale24hGroups();
+      stale24Count.textContent = String(stale.length);
+      if (!stale.length) {
+        stale24LinksBox.value = "";
+        statusText.textContent = "24 گھنٹے سے پرانا کوئی گروپ لنک نہیں ملا۔";
+        return;
+      }
+      stale24LinksBox.value = stale.map(g => g.link).join("\n");
+      statusText.textContent = `24h پرانے ${stale.length} گروپ لنکس فیچ ہو گئے۔`;
+      log(`Fetched ${stale.length} active group links older than 24h`);
+    });
+
+    fetchAllLiveBtn.addEventListener("click", () => {
+      const allLive = getAllUniqueLiveGroups();
+      stale24Count.textContent = String(allLive.length);
+      if (!allLive.length) {
+        stale24LinksBox.value = "";
+        statusText.textContent = "کوئی لائیو گروپ لنک نہیں ملا۔";
+        return;
+      }
+      stale24LinksBox.value = allLive.map(g => g.link).join("\n");
+      statusText.textContent = `تمام ${allLive.length} لائیو گروپ لنکس فیچ ہو گئے۔`;
+      log(`Fetched all ${allLive.length} unique live group links`);
+    });
+
+    copyStale24Btn.addEventListener("click", async () => {
+      const text = stale24LinksBox.value.trim();
+      if (!text) {
+        alert("باکس خالی ہے، پہلے 24h لنکس فیچ کریں۔");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        statusText.textContent = "24h لنکس کاپی ہو گئے۔";
+      } catch (_) {
+        stale24LinksBox.select();
+        document.execCommand("copy");
+        statusText.textContent = "24h لنکس کاپی ہو گئے۔";
+      }
+    });
+
+    sendStale24ToInputBtn.addEventListener("click", () => {
+      const text = stale24LinksBox.value.trim();
+      if (!text) {
+        alert("باکس خالی ہے، پہلے 24h لنکس فیچ کریں۔");
+        return;
+      }
+      bulkLinksEl.value = text;
+      statusText.textContent = "24h لنکس اوپر والے باکس میں ڈال دیے گئے۔";
+      bulkLinksEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+
+    clearStale24Btn.addEventListener("click", () => {
+      stale24LinksBox.value = "";
+      statusText.textContent = "24h لنکس باکس صاف کر دیا گیا۔";
+    });
+  </script>
+</body>
+</html>
